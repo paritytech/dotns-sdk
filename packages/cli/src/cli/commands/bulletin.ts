@@ -60,7 +60,7 @@ import {
 import { normalizeUploadMaxRetries } from "../../bulletin/uploadRetry";
 import { addAuthOptions, addNetworkOptions } from "./authOptions";
 import { assertExpectedChain, assertSupportedProtocolVersion, prepareContext } from "../context";
-import { resolveBulletinRpc, resolveRpc } from "../env";
+import { redactRpcUrl, resolveBulletinRpc, resolveRpc } from "../env";
 import {
   DEFAULT_CHUNK_SIZE_BYTES,
   DEFAULT_UPLOAD_MAX_RETRIES,
@@ -166,7 +166,7 @@ export function createUploadProfiler(options: UploadProfilerOptions): UploadProf
         sourcePath: options.sourcePath,
         sourceSizeBytes: options.sourceSizeBytes,
         chunkSizeBytes: options.chunkSizeBytes,
-        rpc: options.rpc,
+        rpc: redactRpcUrl(options.rpc),
         startedAtIso,
         finishedAtIso,
         heapLimitBytes: v8.getHeapStatistics().heap_size_limit,
@@ -259,7 +259,7 @@ async function resolveAuthorizerKeyUri(keyUri: unknown, bulletinRpc: string): Pr
   if (keyUri !== undefined && keyUri !== null) return String(keyUri);
   if (!(await detectBulletinTestnet(bulletinRpc))) {
     throw new Error(
-      `Refusing to default the Authorizer signer to ${DEFAULT_BULLETIN_AUTHORIZER_KEY_URI} on this chain (${bulletinRpc}).\n` +
+      `Refusing to default the Authorizer signer to ${DEFAULT_BULLETIN_AUTHORIZER_KEY_URI} on this chain (${redactRpcUrl(bulletinRpc)}).\n` +
         `Pass an explicit signer with -k / --key-uri (the account must hold Authorizer privileges on Bulletin).`,
     );
   }
@@ -477,7 +477,7 @@ export function attachBulletinCommands(root: Command): void {
         if (!jsonOutput) {
           console.log(chalk.blue("\n▶ Bulletin Authorize"));
           console.log(chalk.gray("  target:       ") + chalk.cyan(targetAddress));
-          console.log(chalk.gray("  rpc:          ") + chalk.white(bulletinRpc));
+          console.log(chalk.gray("  rpc:          ") + chalk.white(redactRpcUrl(bulletinRpc)));
           console.log(chalk.gray("  transactions: ") + chalk.white(transactions.toLocaleString()));
           console.log(chalk.gray("  bytes:        ") + chalk.white(formatBytes(bytes)));
           console.log(
@@ -508,7 +508,7 @@ export function attachBulletinCommands(root: Command): void {
           writeBulletinJson({
             ok: true,
             target: targetAddress,
-            rpc: bulletinRpc,
+            rpc: redactRpcUrl(bulletinRpc),
             transactions,
             bytes: bytes.toString(),
             expiresAt,
@@ -580,7 +580,7 @@ export function attachBulletinCommands(root: Command): void {
         if (!jsonOutput) {
           console.log(chalk.cyan(`\n▶ Bulletin Refresh`));
           console.log(chalk.gray(`  Target: ${targetAddress}`));
-          console.log(chalk.gray(`  RPC: ${bulletinRpc}\n`));
+          console.log(chalk.gray(`  RPC: ${redactRpcUrl(bulletinRpc)}\n`));
         }
 
         const context = await prepareContext({
@@ -601,7 +601,7 @@ export function attachBulletinCommands(root: Command): void {
           writeBulletinJson({
             ok: true,
             target: targetAddress,
-            rpc: bulletinRpc,
+            rpc: redactRpcUrl(bulletinRpc),
             txHash: result.txHash,
             blockHash: result.blockHash,
             expiresAt: expirationToISOString(status.currentBlock, status.expiration),
@@ -838,7 +838,7 @@ export function attachBulletinCommands(root: Command): void {
           if (isDirectory) {
             console.log(chalk.blue(`\n▶ Uploading directory: ${pathBasename}`));
             console.log(chalk.gray("  path:        ") + chalk.white(resolvedPath));
-            console.log(chalk.gray("  rpc:         ") + chalk.white(bulletinRpc));
+            console.log(chalk.gray("  rpc:         ") + chalk.white(redactRpcUrl(bulletinRpc)));
             console.log(
               chalk.gray("  concurrency: ") + chalk.white(`${concurrency}x parallel waves`),
             );
@@ -847,7 +847,7 @@ export function attachBulletinCommands(root: Command): void {
               chalk.blue(`\n▶ Uploading file: ${pathBasename} (${formatBytes(effectiveFileSize)})`),
             );
             console.log(chalk.gray("  path:        ") + chalk.white(resolvedPath));
-            console.log(chalk.gray("  rpc:         ") + chalk.white(bulletinRpc));
+            console.log(chalk.gray("  rpc:         ") + chalk.white(redactRpcUrl(bulletinRpc)));
             console.log(
               chalk.gray("  mode:        ") +
                 chalk.white(
@@ -859,7 +859,7 @@ export function attachBulletinCommands(root: Command): void {
               chalk.blue(`\n▶ Uploading file: ${pathBasename} (${formatBytes(bytes.length)})`),
             );
             console.log(chalk.gray("  path:        ") + chalk.white(resolvedPath));
-            console.log(chalk.gray("  rpc:         ") + chalk.white(bulletinRpc));
+            console.log(chalk.gray("  rpc:         ") + chalk.white(redactRpcUrl(bulletinRpc)));
             console.log(chalk.gray("  mode:        ") + chalk.white("single block"));
           }
         }
@@ -1064,7 +1064,7 @@ export function attachBulletinCommands(root: Command): void {
         if (jsonOutput) {
           writeBulletinJson({
             address: targetAddress,
-            rpc: bulletinRpc,
+            rpc: redactRpcUrl(bulletinRpc),
             authorized: authStatus.authorized,
             expired: authStatus.expired ?? false,
             transactions: authStatus.transactions_allowance ?? 0,
@@ -1074,7 +1074,7 @@ export function attachBulletinCommands(root: Command): void {
         } else {
           console.log(chalk.blue("\n▶ Bulletin Authorization Status"));
           console.log(chalk.gray("  account:      ") + chalk.cyan(targetAddress));
-          console.log(chalk.gray("  rpc:          ") + chalk.white(bulletinRpc));
+          console.log(chalk.gray("  rpc:          ") + chalk.white(redactRpcUrl(bulletinRpc)));
 
           if (!authStatus.authorized) {
             console.log(chalk.gray("  status:       ") + chalk.red("not authorized"));

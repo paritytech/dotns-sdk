@@ -50,7 +50,7 @@ jobs:
     name: Deploy Preview
     needs: build
     if: github.event_name == 'pull_request'
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@main
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.0
     with:
       basename: my-app
       artifact-name: site
@@ -59,17 +59,17 @@ jobs:
       register-base: true
       skip-cache: ${{ inputs.skip-cache || false }}
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
 
   deploy-production:
     name: Deploy Production
     needs: build
     if: github.event_name == 'push'
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@main
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.0
     with:
       basename: my-app
       artifact-name: site
       mode: production
       skip-cache: ${{ inputs.skip-cache || false }}
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}

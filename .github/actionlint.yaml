@@ -1,0 +1,6 @@
+paths:
+  .github/workflows/deploy.yml:
+    ignore:
+      # GitHub added job.workflow_repository and job.workflow_sha after the newest
+      # actionlint release; drop this once actionlint knows them.
+      - 'property "workflow_(repository|sha)" is not defined in object type'

@@ -13,6 +13,10 @@ import {
   type DotnsEnvironmentConfig,
 } from "../utils/environments";
 import type { AuthOptionValues } from "../types/types";
+import { redactRpcUrl } from "../utils/formatting";
+import { writeSecurityWarning } from "./commands/jsonHelpers";
+
+export { redactRpcUrl };
 
 export const ENV = {
   DOTNS_ENV: "DOTNS_ENV",
@@ -180,7 +184,36 @@ export async function selectDotnsEnvironment(options: NetworkSelection): Promise
 }
 
 export function resolveRpc(maybeRpc?: string): string {
-  return maybeRpc || process.env[ENV.RPC] || getActiveDotnsEnvironment().rpc;
+  return checkRpcUrl(maybeRpc || process.env[ENV.RPC] || getActiveDotnsEnvironment().rpc);
+}
+
+const LOOPBACK_HOSTS = new Set(["localhost", "[::1]"]);
+
+function isLoopbackHost(hostname: string): boolean {
+  return LOOPBACK_HOSTS.has(hostname) || /^127(\.\d{1,3}){3}$/.test(hostname);
+}
+
+const warnedRpcUrls = new Set<string>();
+
+/**
+ * Returns `url` unchanged, warning once per URL on stderr when it is plain `ws://` to a host
+ * other than this machine: the connection is then unencrypted, so anyone on the path can read
+ * and alter what the CLI is told about the chain.
+ */
+export function checkRpcUrl(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  if (parsed.protocol === "ws:" && !isLoopbackHost(parsed.hostname) && !warnedRpcUrls.has(url)) {
+    warnedRpcUrls.add(url);
+    writeSecurityWarning(
+      `⚠  ${redactRpcUrl(url)} is an unencrypted ws:// endpoint on another host; use wss://.`,
+    );
+  }
+  return url;
 }
 
 /**
@@ -190,10 +223,10 @@ export function resolveRpc(maybeRpc?: string): string {
  * chain. Fails when none is set and the stack has no Bulletin chain.
  */
 export function resolveBulletinRpc(maybeRpc?: string): string {
-  return (
+  return checkRpcUrl(
     maybeRpc ||
-    process.env[ENV.BULLETIN_RPC] ||
-    chain(getActiveDotnsEnvironment().descriptor, "Bulletin").rpc[0]!
+      process.env[ENV.BULLETIN_RPC] ||
+      chain(getActiveDotnsEnvironment().descriptor, "Bulletin").rpc[0]!,
   );
 }
 

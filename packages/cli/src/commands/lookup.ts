@@ -10,7 +10,7 @@ import {
 } from "../utils/constants";
 import { baseLabelOf } from "../utils/validation";
 import { domainNode, formatDomainName, normaliseName } from "../core/naming";
-import { formatNativeBalance, formatErrorMessage } from "../utils/formatting";
+import { formatNativeBalance } from "../utils/formatting";
 import type { DomainLookupResult, BaseNameReservation, DomainOwnership } from "../types/types";
 
 export type RegisteredNamesResult = {
@@ -181,25 +181,14 @@ export async function performOwnerOfLookup(
   const label = await normaliseName(ctx, name);
   const node = await domainNode(ctx, label);
 
-  let actualOwner: Address;
-  let isRegistered: boolean;
-
   // The registry's owner(node) covers every level: a subname's owner is stored in
-  // its record, and a second-level name defers to the registrar's ERC721 holder.
-  try {
-    actualOwner = getAddress(
-      await read<Address>(ctx, ctx.contracts.DOTNS_REGISTRY, DOTNS_REGISTRY_ABI, "owner", [node]),
-    );
-    isRegistered = actualOwner !== zeroAddress;
-  } catch (error) {
-    const errorMessage = formatErrorMessage(error);
-    if (errorMessage.includes("Contract reverted") || errorMessage.includes("does not exist")) {
-      actualOwner = zeroAddress;
-      isRegistered = false;
-    } else {
-      throw error;
-    }
-  }
+  // its record, and a second-level name defers to the registrar's ERC721 holder. It
+  // returns zero for a name that is not registered, so any error is a real failure
+  // (wrong registry address, unreachable chain) and must not read as "available".
+  const actualOwner = getAddress(
+    await read<Address>(ctx, ctx.contracts.DOTNS_REGISTRY, DOTNS_REGISTRY_ABI, "owner", [node]),
+  );
+  const isRegistered = actualOwner !== zeroAddress;
 
   const ownerSubstrate = isRegistered
     ? await ctx.clientWrapper.getSubstrateAddress(actualOwner)

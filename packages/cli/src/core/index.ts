@@ -24,6 +24,8 @@ export {
   ensureDomainNotRegistered,
   generateCommitment,
   submitCommitment,
+  commitRegistration,
+  readCommittedPricingVersion,
   waitForMinimumCommitmentAge,
   readDomainOwner,
   readCommitmentStatus,
@@ -46,6 +48,7 @@ export {
 export type {
   GenerateCommitmentOptions,
   GeneratedCommitment,
+  CommitRegistrationHooks,
   WaitForCommitmentOptions,
   CommitmentStatus,
   RegistrationResult,

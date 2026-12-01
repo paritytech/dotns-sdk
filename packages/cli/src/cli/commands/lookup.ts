@@ -10,7 +10,7 @@ import {
 } from "../../client/polkadotClient";
 import { performDomainLookup, performOwnerOfLookup } from "../../commands/lookup";
 import { verifyDomainOwnership } from "../../commands/register";
-import { ENV, resolveRpc } from "../env";
+import { ENV, redactRpcUrl, resolveRpc } from "../env";
 import { getActiveDotnsEnvironment } from "../../utils/environments";
 import { formatErrorMessage } from "../../utils/formatting";
 import {
@@ -186,7 +186,7 @@ export async function prepareReadOnlyContext(
   const environment = getActiveDotnsEnvironment();
   const rpc = resolveRpc(options.rpc);
 
-  const readOnlyContext = await step(`Connecting RPC ${rpc}`, async () =>
+  const readOnlyContext = await step(`Connecting RPC ${redactRpcUrl(rpc)}`, async () =>
     createReadOnlyChainContext(rpc, environment.descriptor.network),
   );
   const { clientWrapper, nativeTokenDecimals, nativeTokenSymbol } = readOnlyContext;
@@ -228,7 +228,7 @@ export async function prepareReadOnlyContext(
       : clientWrapper.getEvmAddress(keypair.address),
   );
 
-  console.log(chalk.gray("\n  RPC:     ") + chalk.white(rpc));
+  console.log(chalk.gray("\n  RPC:     ") + chalk.white(redactRpcUrl(rpc)));
   console.log(chalk.gray("  Env:     ") + chalk.white(environment.label));
   console.log(
     chalk.gray("  Token:   ") +

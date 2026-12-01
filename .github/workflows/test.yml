@@ -28,14 +28,14 @@ jobs:
     outputs:
       status: ${{ steps.result.outputs.status }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.2.19"
           no-cache: true
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
 
@@ -66,7 +66,7 @@ jobs:
 
       - name: Upload test output
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-output
           path: test-output.txt
@@ -94,13 +94,13 @@ jobs:
       pull-requests: write
     steps:
       - name: Download test output
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: test-output
           path: artifacts
 
       - name: Update test summary
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           STATUS: ${{ needs.test.outputs.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -198,8 +198,15 @@ jobs:
               status === "Passed"
                 ? `${passCount} passed, ${failCount} failed`
                 : `${failCount} failure${failCount === 1 ? "" : "s"}`;
-            const visibleFailureNames = failureNames.slice(0, maxFailuresToShow);
-            const truncatedOutput = truncateOutput(output);
+            // Test names and output are text a PR author controls. A zero-width space
+            // after "<" in details/summary tags keeps them from closing or opening a
+            // section of the shared comment, which later runs parse with a regex.
+            const neutraliseTags = (text) =>
+              text.replace(/<(\/?(?:details|summary))/gi, "<\u200b$1");
+            const visibleFailureNames = failureNames
+              .slice(0, maxFailuresToShow)
+              .map(neutraliseTags);
+            const truncatedOutput = neutraliseTags(truncateOutput(output));
 
             await core.summary
               .addHeading("Test", 2)

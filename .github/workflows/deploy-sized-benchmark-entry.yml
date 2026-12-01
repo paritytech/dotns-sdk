@@ -57,10 +57,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.2.19"
           no-cache: true
@@ -74,7 +74,7 @@ jobs:
           SIZE: ${{ inputs.size }}
 
       - name: Upload sized fixture
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: deploy-sized-build-${{ inputs.slug }}
           path: .deploy-sized-fixtures/${{ inputs.slug }}
@@ -90,7 +90,7 @@ jobs:
       subname: ${{ inputs.subname }}
       register-base: true
       env: ${{ inputs.env }}
-      cli-source: release
+      cli-source: source
       sdk-ref: ${{ github.head_ref || github.ref }}
       skip-cache: true
       max-retries: 5
@@ -165,7 +165,7 @@ jobs:
           BENCHMARK_TIMESTAMP: ${{ inputs.benchmark-timestamp }}
 
       - name: Upload benchmark artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ inputs.report-artifact-prefix }}-${{ inputs.slug }}
           path: benchmark-report/${{ inputs.slug }}.json

@@ -5,6 +5,9 @@ on:
     types: [opened]
   workflow_dispatch:
 
+# Both jobs authenticate with DOTNS_SDK_ISSUE_TRANSFER; the workflow token is unused.
+permissions: {}
+
 jobs:
   transfer-new:
     if: >-

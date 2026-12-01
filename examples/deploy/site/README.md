@@ -22,13 +22,15 @@ See `workflows/` for example workflow files covering different patterns.
 2. **Copy a workflow** from `workflows/` into your repo's `.github/workflows/`
 3. **Push to main** or open a PR
 
+The workflows call `deploy.yml` at a release tag. The reusable workflow then runs its actions and the CLI release from that same tag, so a deploy only changes when you move the tag. Avoid `@main`: it hands your mnemonic to whatever the branch holds at the time.
+
 Set `register-base: true` if you want the workflow to register the base domain automatically. Otherwise, register it beforehand via the CLI or at https://dotns.paseo.li.
 
 ## Secrets
 
 | Secret | Required | Description |
 |--------|----------|-------------|
-| `dotns-mnemonic` | Yes | BIP39 mnemonic for DotNS on-chain operations (register, contenthash) |
+| `dotns-mnemonic` | Unless `key-uri` is set | BIP39 mnemonic for DotNS on-chain operations (register, contenthash) |
 | `bulletin-mnemonic` | No | BIP39 mnemonic for Bulletin uploads (defaults to `//Alice` dev seed) |
 
 ## Workflow inputs
@@ -42,7 +44,7 @@ All inputs accepted by the reusable `deploy.yml` workflow:
 | `mode` | `preview` | `preview` (subname deploy) or `production` (basename deploy) |
 | `subname-format` | `pr-number` | `pr-number`, `branch`, or `sha-short` (ignored in production mode) |
 | `register-base` | `false` | Register base domain if not already owned |
-| `key-uri` | | Substrate key URI for dev/test (e.g. `//Alice`) |
+| `key-uri` | | Substrate key URI for dev/test (e.g. `//Alice`), used for DotNS operations when `dotns-mnemonic` is not passed |
 | `bulletin-rpc` | CLI default | Bulletin chain WebSocket RPC endpoint override |
 | `rpc` | CLI default | DotNS chain WebSocket RPC endpoint override |
 | `use-car` | `false` | Merkleize with IPFS CLI and upload as a CAR file instead of individual blocks |

@@ -29,11 +29,11 @@ jobs:
   deploy:
     name: Deploy
     needs: build
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@main
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.0
     with:
       basename: my-app
       artifact-name: site
       mode: production
       register-base: true
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}

@@ -13,7 +13,7 @@ import {
   saveManifest,
 } from "./uploadManifest";
 import { isReconnectRequiredUploadError, isRetryableUploadError } from "./uploadRetry";
-import { ensureError, formatDispatchError } from "../utils/formatting";
+import { ensureError, formatDispatchError, redactRpcUrl } from "../utils/formatting";
 import type {
   HashingEnumVariant,
   StoreContentParameters,
@@ -1037,7 +1037,7 @@ export async function fetchAccountNonce(rpc: string, accountAddress: string): Pr
     websocket.onerror = () => {
       finalize(() => {
         websocket.close();
-        reject(new Error(`WebSocket connection to ${rpc} failed`));
+        reject(new Error(`WebSocket connection to ${redactRpcUrl(rpc)} failed`));
       });
     };
   });

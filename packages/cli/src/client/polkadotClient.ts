@@ -1,5 +1,11 @@
 import { paseo, polkadotAssetHub, type Paseo } from "@polkadot-api/descriptors";
-import { Binary, type PolkadotClient, type PolkadotSigner, type TypedApi } from "polkadot-api";
+import {
+  Binary,
+  Enum,
+  type PolkadotClient,
+  type PolkadotSigner,
+  type TypedApi,
+} from "polkadot-api";
 import { decodeAddress } from "@polkadot/util-crypto";
 import { isAddress, type Address, type Hash } from "viem";
 import type { ReviveCallResult, SubstrateWeight, TransactionStatus } from "../types/types";
@@ -7,6 +13,22 @@ import { ensureError, formatDispatchError } from "../utils/formatting";
 import { DEFAULT_NATIVE_TOKEN_DECIMALS, DEFAULT_NATIVE_TOKEN_SYMBOL } from "../utils/constants";
 
 export type PolkadotApiClient = TypedApi<Paseo>;
+
+/**
+ * One contract call in a batch. A call with `weightLimit` is sent with that weight and
+ * `storageDepositLimit` (default: the deposit floor), for a call that cannot be dry-run on its
+ * own because it depends on an earlier call in the batch; any other call takes the limits of its
+ * own dry run.
+ */
+export type ContractBatchCall = {
+  contractAddress: Address;
+  encodedData: `0x${string}`;
+  weightLimit?: { ref_time: bigint; proof_size: bigint };
+  storageDepositLimit?: bigint;
+};
+
+// XCM version the DryRunApi reports its forwarded messages in; this SDK reads none of them.
+const DRY_RUN_XCM_VERSION = 5;
 
 // Each network's own metadata backs PAPI's runtime checks; Polkadot shares Paseo's call
 // shapes for everything the SDK uses, so one compile-time type serves both. `network` is
@@ -506,6 +528,84 @@ export class ReviveClientWrapper {
         settle(() => reject(error));
       }
     });
+  }
+
+  /**
+   * Signs and submits `calls` as one `Utility.batch_all`, so they land or fail together. The
+   * whole batch is dry-run as the signer first, and nothing is signed when it would fail.
+   */
+  async submitContractBatch(
+    calls: ContractBatchCall[],
+    signerSubstrateAddress: string,
+    signer: PolkadotSigner,
+    statusCallback: (status: TransactionStatus) => void,
+    signal?: AbortSignal,
+  ): Promise<Hash> {
+    if (signal?.aborted) throw new Error("Transaction aborted");
+    await this.ensureAccountMapped(signerSubstrateAddress, signer, signal);
+
+    const reviveCalls = [];
+    for (const call of calls) {
+      if (signal?.aborted) throw new Error("Transaction aborted");
+      let weightLimit = call.weightLimit;
+      let storageDepositLimit =
+        call.storageDepositLimit ?? computeStorageDepositLimit(0n, this.nativeTokenDecimals);
+      if (!weightLimit) {
+        const estimate = await this.estimateGasForCall(
+          signerSubstrateAddress,
+          call.contractAddress,
+          0n,
+          call.encodedData,
+        );
+        if (!estimate.success) {
+          throw new Error(`Contract execution would revert: ${estimate.revertData ?? "0x"}`);
+        }
+        weightLimit = {
+          ref_time: estimate.gasRequired.referenceTime,
+          proof_size: estimate.gasRequired.proofSize,
+        };
+        storageDepositLimit = computeStorageDepositLimit(
+          estimate.storageDeposit,
+          this.nativeTokenDecimals,
+        );
+      }
+      reviveCalls.push(
+        this.client.tx.Revive.call({
+          dest: Binary.fromHex(call.contractAddress),
+          value: 0n,
+          weight_limit: weightLimit,
+          storage_deposit_limit: storageDepositLimit,
+          data: Binary.fromHex(call.encodedData),
+        }),
+      );
+    }
+
+    const batch = this.client.tx.Utility.batch_all({
+      calls: reviveCalls.map((call) => call.decodedCall),
+    });
+    const dryRun = await this.client.apis.DryRunApi.dry_run_call(
+      Enum("system", Enum("Signed", signerSubstrateAddress)),
+      batch.decodedCall,
+      DRY_RUN_XCM_VERSION,
+    );
+    if (!dryRun.success) {
+      throw new Error(`Batch dry run failed: ${formatDispatchError(dryRun.value)}`);
+    }
+    const execution = dryRun.value.execution_result;
+    if (!execution.success) {
+      throw new Error(
+        `Batch would fail: ${formatDispatchError(execution.value?.error ?? execution.value)}`,
+      );
+    }
+
+    if (signal?.aborted) throw new Error("Transaction aborted");
+    return await this.signAndSubmitExtrinsic(
+      batch,
+      signer,
+      statusCallback,
+      signerSubstrateAddress,
+      signal,
+    );
   }
 
   async submitTransaction(

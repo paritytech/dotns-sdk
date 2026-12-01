@@ -121,3 +121,17 @@ export function formatUnixSeconds(seconds: bigint): string {
 export function nowSeconds(): bigint {
   return BigInt(Math.floor(Date.now() / 1000));
 }
+
+/** An RPC URL as it may be printed: any username or password in it is replaced with `***`. */
+export function redactRpcUrl(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  if (!parsed.username && !parsed.password) return url;
+  if (parsed.username) parsed.username = "***";
+  if (parsed.password) parsed.password = "***";
+  return parsed.toString();
+}

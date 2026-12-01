@@ -43,6 +43,7 @@ If you are proposing an API or behaviour change, describe:
 Before opening a pull request:
 
 - Install dependencies: `bun install`
+- Optionally run format and lint on every commit: `bun run hooks:install`
 - Format: `bun run format`
 - Lint: `bun run lint`
 - Type-check: `bun run --cwd packages/cli typecheck`

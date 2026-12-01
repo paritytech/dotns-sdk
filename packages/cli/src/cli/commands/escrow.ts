@@ -25,6 +25,8 @@ import {
 import { formatPositionsTable, formatRefundEntryLine } from "../views/escrow";
 import { listStoreNames } from "../../commands/storeManagement";
 import { resolveTransferRecipient } from "../transfer";
+import { getNameDelegate } from "../../commands/delegate";
+import { isSameEvmAddress } from "../../utils/address";
 import { addAuthOptions } from "./authOptions";
 import { prepareContext, buildDotnsContext, buildReadOnlyDotnsContext } from "../context";
 import { prepareReadOnlyContext } from "./lookup";
@@ -262,11 +264,27 @@ export function attachEscrowCommands(root: Command) {
           onStatus: makeOnStatus(spinner, "Escrow"),
         });
 
+        // Only informs the warning below: a name without a token reverts here, and
+        // releaseName's preflight then reports why it cannot be released.
+        const delegate = await maybeQuiet(jsonOutput, () =>
+          getNameDelegate(ctx, name).catch(() => null),
+        );
+        if (
+          !jsonOutput &&
+          delegate &&
+          !isSameEvmAddress(delegate, ctx.contracts.DOTNS_NAME_ESCROW)
+        ) {
+          console.error(
+            chalk.yellow(
+              `⚠  ${name} has a records delegate (${delegate}); releasing it to the escrow removes that delegation.`,
+            ),
+          );
+        }
+
         const result = await maybeQuiet(jsonOutput, () => releaseName(ctx, name));
 
         if (!emitJsonResult(jsonOutput, result)) {
-          console.log(chalk.gray("  approve tx: ") + chalk.blue(result.approveTxHash));
-          console.log(chalk.gray("  release tx: ") + chalk.blue(result.releaseTxHash));
+          console.log(chalk.gray("  tx: ") + chalk.blue(result.txHash));
           console.log(chalk.green("\n✓ Complete\n"));
         }
         process.exit(0);

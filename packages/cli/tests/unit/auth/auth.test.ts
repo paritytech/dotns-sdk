@@ -15,6 +15,7 @@ import {
 import { DEFAULT_MNEMONIC } from "../../../src/utils/constants";
 import { ENV, resolveKeystorePath } from "../../../src/cli/env";
 import { resolveAuthSource } from "../../../src/commands/auth";
+import { validateNewKeystorePassword } from "../../../src/cli/io";
 
 const createdTestTemporaryDirectoryPaths: string[] = [];
 let testFileTemporaryRootDirectoryPath: string | undefined;
@@ -331,6 +332,11 @@ test("auth set rejects weak password supplied by env for new keystore", async ()
 
   expect(result.exitCode).toBe(1);
   expect(result.combinedOutput).toContain("Password too short");
+});
+
+test("new keystore passwords need at least 12 characters", () => {
+  expect(() => validateNewKeystorePassword("a".repeat(11))).toThrow("Password too short (min 12");
+  expect(validateNewKeystorePassword("a".repeat(12))).toBe("a".repeat(12));
 });
 
 test("resolveAuthSource default branch carries the dev credential for the retry cache", async () => {

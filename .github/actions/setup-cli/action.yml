@@ -1,5 +1,5 @@
 name: Setup CLI
-description: Install the DotNS CLI from npm, GitHub release tarball, or from source
+description: Install the DotNS CLI version of the checked-out commit, from npm or built from source
 
 inputs:
   source:
@@ -10,59 +10,31 @@ inputs:
 runs:
   using: composite
   steps:
+    # The version comes from the checked-out packages/cli, so the deploy runs the
+    # CLI release that matches its actions. A version that is not on npm fails
+    # here instead of falling back to another build.
     - name: Install CLI from npm
-      id: npm-install
       if: inputs.source == 'release'
-      continue-on-error: true
-      shell: bash
-      run: npm install -g @parity/dotns-cli
-
-    - name: Download CLI release tarball (fallback)
-      id: download
-      if: inputs.source == 'release' && steps.npm-install.outcome != 'success'
       shell: bash
       run: |
         set -euo pipefail
-        echo "::warning::npm install failed, falling back to GitHub release tarball"
-        RELEASE_DIR="${RUNNER_TEMP}/dotns-cli-release"
-        rm -rf "$RELEASE_DIR"
-        mkdir -p "$RELEASE_DIR"
-
-        ASSET_URL=$(
-          curl -fsSL \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            https://api.github.com/repos/paritytech/dotns-sdk/releases/latest |
-            jq -r '.assets[] | select(.name | test("dotns-cli.*\\.tgz$")) | .url' |
-            head -n 1
-        )
-
-        if [[ -z "$ASSET_URL" || "$ASSET_URL" == "null" ]]; then
-          echo "::error::Could not find a dotns-cli release tarball in the latest GitHub release."
-          exit 1
-        fi
-
-        TARBALL_PATH="${RELEASE_DIR}/dotns-cli.tgz"
-        curl -fsSL \
-          -H "Accept: application/octet-stream" \
-          -H "Authorization: Bearer ${GH_TOKEN}" \
-          "$ASSET_URL" \
-          -o "$TARBALL_PATH"
-
-        npm install -g "$TARBALL_PATH"
-      env:
-        GH_TOKEN: ${{ github.token }}
+        VERSION=$(jq -r .version packages/cli/package.json)
+        echo "Installing @parity/dotns-cli@${VERSION}"
+        npm install -g --ignore-scripts --no-audit --no-fund "@parity/dotns-cli@${VERSION}"
 
     - name: Setup Bun
       if: inputs.source == 'source'
-      uses: oven-sh/setup-bun@v2
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        bun-version: "1.2.19"
+        no-cache: true
 
     - name: Install dependencies
       if: inputs.source == 'source'
       shell: bash
       run: |
         set -euo pipefail
-        bun install --no-frozen-lockfile
+        bun install --frozen-lockfile
         for pkg in packages/*; do
           [ -f "$pkg/package.json" ] || continue
           grep -q '"file:' "$pkg/package.json" || continue
@@ -94,7 +66,7 @@ runs:
     - name: Install built CLI
       if: inputs.source == 'source'
       shell: bash
-      run: npm install -g "${{ steps.pack.outputs.tarball }}"
+      run: npm install -g --ignore-scripts --no-audit --no-fund "${{ steps.pack.outputs.tarball }}"
 
     - name: Verify
       shell: bash

@@ -26,7 +26,7 @@ jobs:
       status: ${{ steps.result.outputs.status }}
       details: ${{ steps.result.outputs.details }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Validate site
         id: validate
@@ -62,7 +62,7 @@ jobs:
 
       - name: Upload build output
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: deploy-example-output
           path: deploy-example-output.txt
@@ -70,7 +70,7 @@ jobs:
 
       - name: Upload site artifact
         if: steps.validate.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: example-site
           path: examples/deploy/site/
@@ -118,10 +118,10 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Download build output
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: deploy-example-output
           path: artifacts
@@ -129,7 +129,7 @@ jobs:
 
       - name: Update PR comment
         continue-on-error: true
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           SECTION: Deploy Example
           BUILD_STATUS: ${{ needs.build.outputs.status }}

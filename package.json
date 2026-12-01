@@ -6,9 +6,8 @@
   "license": "MIT",
   "scripts": {
     "hooks:install": "git config core.hooksPath .githooks",
-    "prepare": "git config core.hooksPath .githooks || true",
-    "postinstall": "node scripts/sync-abis.mjs",
     "sync:abis": "node scripts/sync-abis.mjs",
+    "check:abis": "node scripts/sync-abis.mjs --check",
     "format": "bun run --cwd packages/cli format && bun run --cwd packages/ui format && bun run format:workflows",
     "format:fix": "bun run --cwd packages/cli format:fix && bun run --cwd packages/ui format:fix && bun run format:workflows:fix",
     "format:workflows": "bunx prettier --check \".github/**/*.{yml,yaml}\"",

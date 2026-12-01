@@ -1,6 +1,6 @@
-import type { Abi, Address, Hex } from "viem";
+import { encodeFunctionData, type Abi, type Address, type Hex } from "viem";
 import type { PolkadotSigner } from "polkadot-api";
-import type { ReviveClientWrapper } from "../client/polkadotClient";
+import type { ContractBatchCall, ReviveClientWrapper } from "../client/polkadotClient";
 import type { TransactionStatus } from "../types/types";
 import { OPERATION_TIMEOUT_MILLISECONDS } from "../utils/constants";
 import {
@@ -131,6 +131,44 @@ export async function write(
     label,
     ctx.opTimeoutMs,
     ctx.signal,
+  );
+}
+
+/** One call of `writeBatch`; see `ContractBatchCall` for the limits. */
+export type BatchWrite = Omit<ContractBatchCall, "contractAddress" | "encodedData"> & {
+  address: Address;
+  abi: Abi;
+  functionName: string;
+  args: unknown[];
+};
+
+/** Sends `calls` as one atomic batch: all of them land, or none does. */
+export async function writeBatch(
+  ctx: DotnsContext,
+  calls: BatchWrite[],
+  label: string,
+): Promise<Hex> {
+  const signer = requireSigner(ctx);
+  const encoded: ContractBatchCall[] = calls.map((call) => ({
+    contractAddress: call.address,
+    encodedData: encodeFunctionData({
+      abi: call.abi,
+      functionName: call.functionName,
+      args: call.args,
+    }),
+    weightLimit: call.weightLimit,
+    storageDepositLimit: call.storageDepositLimit,
+  }));
+  return withTimeout(
+    ctx.clientWrapper.submitContractBatch(
+      encoded,
+      ctx.origin,
+      signer,
+      (status) => ctx.onStatus(status),
+      ctx.signal,
+    ),
+    ctx.opTimeoutMs,
+    label,
   );
 }
 
