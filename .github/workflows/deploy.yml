@@ -296,7 +296,7 @@ jobs:
           if ! command -v ipfs &>/dev/null; then
             echo "Installing IPFS Kubo..."
             KUBO_TARBALL="${RUNNER_TEMP}/kubo.tar.gz"
-            wget -qO "$KUBO_TARBALL" https://dist.ipfs.tech/kubo/v0.33.2/kubo_v0.33.2_linux-amd64.tar.gz
+            wget -qO "$KUBO_TARBALL" https://github.com/ipfs/kubo/releases/download/v0.33.2/kubo_v0.33.2_linux-amd64.tar.gz
             echo "9be2ba96fb313c5f85fb9539d1bbca3d0036f0bb2affff3879dc1ba485acbe17e22c7eb3cad88ed0420ea56ab739947ea26123c5ecd1d46445a83804308760fa  $KUBO_TARBALL" | sha512sum -c -
             tar xzf "$KUBO_TARBALL"
             sudo mv kubo/ipfs /usr/local/bin/

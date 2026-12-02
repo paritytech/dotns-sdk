@@ -1,12 +1,8 @@
 name: Benchmark UI Build
 
+# Disabled: the UI is not deployed. Run it by hand if that changes.
 on:
-  pull_request:
-    types: [opened, synchronize, ready_for_review]
-    paths:
-      - "packages/ui/**"
-      - "package.json"
-      - "bun.lockb"
+  workflow_dispatch:
 
 permissions:
   contents: read

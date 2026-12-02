@@ -1,18 +1,8 @@
 name: Deploy UI
 
+# Disabled: the UI is not deployed. Run it by hand if that changes.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - "packages/ui/**"
-      - ".github/workflows/deploy-ui.yml"
-      - ".github/workflows/deploy.yml"
-      - ".github/actions/**"
-  push:
-    tags:
-      # UI releases use their own tag namespace so a CLI `v*` release never
-      # deploys the UI, and vice versa.
-      - "ui-v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
