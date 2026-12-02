@@ -206,10 +206,11 @@ export async function loadManifestForResume(
 
 export async function saveManifest(manifest: UploadManifest): Promise<void> {
   const normalized = ensureManifestIdentity(manifest);
-  await fs.mkdir(getManifestDirectory(), { recursive: true });
+  await fs.mkdir(getManifestDirectory(), { recursive: true, mode: 0o700 });
+  await fs.chmod(getManifestDirectory(), 0o700);
   const finalPath = manifestPathById(normalized.id);
   const tempPath = `${finalPath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  await fs.writeFile(tempPath, JSON.stringify(normalized, null, 2));
+  await fs.writeFile(tempPath, JSON.stringify(normalized, null, 2), { mode: 0o600 });
   await fs.rename(tempPath, finalPath);
 }
 

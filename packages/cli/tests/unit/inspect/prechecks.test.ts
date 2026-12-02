@@ -68,10 +68,19 @@ function fakeWrite(
   return `0xtx-${functionName}`;
 }
 
+const batches: string[][] = [];
+
+function fakeWriteBatch(_ctx: unknown, calls: { functionName: string; args: unknown[] }[]): string {
+  batches.push(calls.map((call) => call.functionName));
+  for (const call of calls) writes.push({ functionName: call.functionName, args: call.args });
+  return "0xtx-batch";
+}
+
 mock.module("../../../src/core/context", () => ({
   ...realContext,
   read: fakeRead,
   write: fakeWrite,
+  writeBatch: fakeWriteBatch,
 }));
 
 const { clearTldInfoCache } = await import("../../../src/core/naming");
@@ -105,6 +114,7 @@ beforeEach(() => {
   position = EMPTY_POSITION;
   available = true;
   writes.length = 0;
+  batches.length = 0;
   clearTldInfoCache();
 });
 
@@ -162,10 +172,11 @@ describe("releaseName refuses before the approve", () => {
     expect(writes).toEqual([]);
   });
 
-  test("otherwise approves the escrow and then releases", async () => {
+  test("otherwise approves the escrow and releases in one batch", async () => {
     position = heldPosition();
     const result = await releaseName(ctx, "alice.paseo");
-    expect(writes.map((w) => w.functionName)).toEqual(["approve", "release"]);
+    expect(batches).toEqual([["approve", "release"]]);
+    expect(result.txHash).toBe("0xtx-batch");
     expect(writes[0]!.args).toEqual([ESCROW, result.tokenId]);
     expect(writes[1]!.args).toEqual([result.tokenId]);
   });

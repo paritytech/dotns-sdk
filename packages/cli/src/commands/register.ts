@@ -307,6 +307,54 @@ export async function submitCommitment(ctx: DotnsContext, commitment: Hex): Prom
   );
 }
 
+/// The cost-model version the controller stamped on `commitment` when it was committed.
+export async function readCommittedPricingVersion(
+  ctx: DotnsContext,
+  commitment: Hex,
+): Promise<bigint> {
+  return read<bigint>(
+    ctx,
+    ctx.contracts.DOTNS_REGISTRAR_CONTROLLER,
+    DOTNS_REGISTRAR_CONTROLLER_ABI,
+    "committedPricingVersion",
+    [commitment],
+  );
+}
+
+export type CommitRegistrationHooks = {
+  /** Called with each commitment before it is submitted. */
+  onGenerated?: (generated: GeneratedCommitment) => void;
+  /** Called when the pricing version moved between sealing and committing. */
+  onPricingRotated?: (sealed: bigint, stamped: bigint) => void;
+};
+
+/// Generates and submits a commitment, then checks the pricing version the controller
+/// stamped on it. The version sealed into the commitment is read before the commit lands,
+/// so a pricing rotation in between leaves a commitment that no reveal can match; the
+/// commitment is then rebuilt at the new version and committed once more, and a second
+/// mismatch fails.
+export async function commitRegistration(
+  ctx: DotnsContext,
+  name: string,
+  opts: GenerateCommitmentOptions = {},
+  hooks: CommitRegistrationHooks = {},
+): Promise<GeneratedCommitment> {
+  for (let attempt = 1; ; attempt += 1) {
+    const generated = await generateCommitment(ctx, name, opts);
+    hooks.onGenerated?.(generated);
+    await submitCommitment(ctx, generated.commitment);
+    const sealed = generated.registration.pricingVersion;
+    const stamped = await readCommittedPricingVersion(ctx, generated.commitment);
+    if (stamped === sealed) return generated;
+    if (attempt >= 2) {
+      throw new Error(
+        `The pricing version changed again while committing (sealed ${sealed}, stamped ${stamped}); try again.`,
+      );
+    }
+    hooks.onPricingRotated?.(sealed, stamped);
+  }
+}
+
 async function readCommitmentTimestamp(ctx: DotnsContext, commitment: Hex): Promise<number> {
   return toNumber(
     await read<bigint | number>(
@@ -732,8 +780,7 @@ export async function registerName(
   const label = await normaliseName(ctx, name);
   await ensureDomainNotRegistered(ctx, label);
 
-  const { commitment, registration } = await generateCommitment(ctx, label, opts);
-  await submitCommitment(ctx, commitment);
+  const { commitment, registration } = await commitRegistration(ctx, label, opts);
   await waitForMinimumCommitmentAge(ctx, commitment, { commitmentBuffer: opts.commitmentBuffer });
 
   const owner = registration.owner;

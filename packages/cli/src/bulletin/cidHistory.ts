@@ -40,7 +40,8 @@ export function formatRecordTimestamp(record: UploadRecord): string {
 
 async function ensureHistoryDir(): Promise<void> {
   try {
-    await fs.mkdir(HISTORY_DIR, { recursive: true });
+    await fs.mkdir(HISTORY_DIR, { recursive: true, mode: 0o700 });
+    await fs.chmod(HISTORY_DIR, 0o700);
   } catch {
     // ignore if exists
   }
@@ -57,7 +58,10 @@ export async function readHistory(): Promise<UploadRecord[]> {
 
 async function writeHistory(records: UploadRecord[]): Promise<void> {
   await ensureHistoryDir();
-  await fs.writeFile(HISTORY_FILE, JSON.stringify(records, null, 2));
+  await fs.writeFile(HISTORY_FILE, JSON.stringify(records, null, 2), { mode: 0o600 });
+  // The mode above applies only when the file is created, so tighten a history file
+  // written by an earlier version as well.
+  await fs.chmod(HISTORY_FILE, 0o600);
 }
 
 export async function addUploadRecord(

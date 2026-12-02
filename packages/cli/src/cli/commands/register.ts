@@ -6,7 +6,7 @@ import {
   classifyDomainName,
   tryClassifyDomainName,
   ensureDomainNotRegistered,
-  generateCommitment,
+  commitRegistration,
   submitCommitment,
   waitForMinimumCommitmentAge,
   getPriceAndValidateEligibility,
@@ -17,6 +17,8 @@ import {
   ensureLabelStoreReady,
   readCommitmentStatus,
   readDomainOwner,
+  type GenerateCommitmentOptions,
+  type GeneratedCommitment,
   type RegistrationResult,
 } from "../../commands/register";
 import { isNameGrantedTo } from "../../commands/accountChecks";
@@ -606,17 +608,11 @@ async function executeGovernanceRegistration(
 
   await step("Checking availability", async () => ensureDomainNotRegistered(session.ctx, label));
 
-  const { commitment, registration, secret } = await step("Generating commitment", async () =>
-    generateCommitment(session.ctx, label, {
-      owner: session.caller,
-      includeReverse: true,
-      governance: true,
-    }),
-  );
-  console.log(chalk.gray("  commitment: ") + chalk.blue(commitment));
-  console.log(chalk.gray("  secret:     ") + chalk.yellow(redactSecret(secret)));
-
-  await step("Submitting commitment", async () => submitCommitment(session.ctx, commitment));
+  const { commitment, registration, secret } = await commitAtCurrentPricing(session, label, {
+    owner: session.caller,
+    includeReverse: true,
+    governance: true,
+  });
 
   persistCommitment(persistContext, {
     label,
@@ -650,6 +646,30 @@ async function executeGovernanceRegistration(
   if (transferDestination) {
     await replayTransfer(session, label, transferDestination);
   }
+}
+
+// Commits a registration, printing each commitment before it is submitted, and commits again
+// when the pricing version rotated in between (see commitRegistration).
+async function commitAtCurrentPricing(
+  session: RegistrationSession,
+  label: string,
+  opts: GenerateCommitmentOptions,
+): Promise<GeneratedCommitment> {
+  return step("Submitting commitment", async () =>
+    commitRegistration(session.ctx, label, opts, {
+      onGenerated: ({ commitment, secret }) => {
+        console.log(chalk.gray("  commitment: ") + chalk.blue(commitment));
+        console.log(chalk.gray("  secret:     ") + chalk.yellow(redactSecret(secret)));
+      },
+      onPricingRotated: (sealed, stamped) => {
+        console.log(
+          chalk.yellow(
+            `  ⚠ Pricing version moved from ${sealed} to ${stamped} while committing; committing again`,
+          ),
+        );
+      },
+    }),
+  );
 }
 
 // The name is registered and its ownership verified before this runs, so a
@@ -699,16 +719,10 @@ async function executeRegularRegistration(
 
   await step("Checking availability", async () => ensureDomainNotRegistered(session.ctx, label));
 
-  const { commitment, registration, secret } = await step("Generating commitment", async () =>
-    generateCommitment(session.ctx, label, {
-      owner: ownerEvmAddress,
-      includeReverse: enableReverseRecord,
-    }),
-  );
-  console.log(chalk.gray("  commitment: ") + chalk.blue(commitment));
-  console.log(chalk.gray("  secret:     ") + chalk.yellow(redactSecret(secret)));
-
-  await step("Submitting commitment", async () => submitCommitment(session.ctx, commitment));
+  const { commitment, registration, secret } = await commitAtCurrentPricing(session, label, {
+    owner: ownerEvmAddress,
+    includeReverse: enableReverseRecord,
+  });
 
   persistCommitment(persistContext, {
     label,

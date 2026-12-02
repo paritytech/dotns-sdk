@@ -47,8 +47,8 @@ the shared public dev account; configure one of these methods before registering
 delegating, publishing, or changing records:
 
 ```bash
-# Keystore
-dotns --keystore-path ./keystore --password test-password --account default <command>
+# Keystore (prompts for its password, or reads DOTNS_KEYSTORE_PASSWORD)
+dotns --keystore-path ./keystore --account default <command>
 
 # Mnemonic
 dotns --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk" <command>
@@ -61,7 +61,8 @@ Set environment variables to simplify usage:
 
 ```bash
 export DOTNS_KEYSTORE_PATH=./keystore
-export DOTNS_KEYSTORE_PASSWORD=test-password
+# Reads the password without echoing it or saving it in shell history
+read -rs DOTNS_KEYSTORE_PASSWORD && export DOTNS_KEYSTORE_PASSWORD
 
 # Then simply use --account
 dotns register domain --account karim --name coolname42
@@ -90,8 +91,9 @@ let ambient `DOTNS_MNEMONIC` / `DOTNS_KEY_URI` shadow the selected account. With
 env auth is used before the default keystore.
 
 New keystore passwords supplied interactively, with `--password`, or with
-`DOTNS_KEYSTORE_PASSWORD` must be at least 6 characters. Decryption remains compatible with
-existing keystores.
+`DOTNS_KEYSTORE_PASSWORD` must be at least 12 characters. Decryption remains compatible with
+existing keystores. `--password` puts the password in shell history and the process list, so the
+CLI warns when it is used; prefer the prompt or `DOTNS_KEYSTORE_PASSWORD`.
 
 ### Mobile wallet signer (QR)
 
@@ -301,29 +303,29 @@ All registration commands require authentication.
 
 ```bash
 # Register a NoStatus name (base ≥ 9, open to all)
-dotns --password test-password register domain --account default --name coolwebsite
+dotns register domain --account default --name coolwebsite
 
 # A device name is `stem.NN`, issued by the dotNS gateway pallet and not registrable here.
 
 # Register a name in the personhood band (base 6-8; needs personhood and the short-name switch on)
-dotns --password test-password register domain --account default --name premium
+dotns register domain --account default --name premium
 
 # Reserved registration: needs a whitelist grant binding the name to the owner (check it
 # with `account grant`), or a Root origin. Without a grant only a base ≤ 5 is accepted; a
 # grant covers any name it names. `governance propose` asks OpenGov for one.
-dotns --password test-password register domain --account default --name short --governance
+dotns register domain --account default --name short --governance
 
 # Register for another owner
-dotns --password test-password register domain --account default --name coolwebsite --owner 0x000000000000000000000000000000000000dEaD
+dotns register domain --account default --name coolwebsite --owner 0x000000000000000000000000000000000000dEaD
 
 # Register and transfer
-dotns --password test-password register domain --account default --name coolwebsite --transfer --to 0x000000000000000000000000000000000000dEaD
+dotns register domain --account default --name coolwebsite --transfer --to 0x000000000000000000000000000000000000dEaD
 
 # With reverse record (set only when the account has no primary name yet; not combinable with --owner)
-dotns --password test-password register domain --account default --name coolwebsite --reverse
+dotns register domain --account default --name coolwebsite --reverse
 
 # Auto-retry on failure, resuming from the cached commitment (here, up to 3 times)
-dotns --password test-password register domain --account default --name coolwebsite --retry 3
+dotns register domain --account default --name coolwebsite --retry 3
 ```
 
 ### Governance grants
@@ -373,19 +375,19 @@ Records live under `~/.dotns/registrations/` (override with `DOTNS_REGISTRATION_
 
 ```bash
 # Resume the most recent interrupted registration
-dotns --password test-password register retry --account default
+dotns register retry --account default
 
 # Resume a specific cached commitment by name
-dotns --password test-password register retry coolname42 --account default
+dotns register retry coolname42 --account default
 
 # List cached commitments and their on-chain status
 dotns register list
 
 # Review cached commitments: purges completed ones, then prompts for any pending
-dotns --password test-password register clear --account default
+dotns register clear --account default
 
 # Review one cached commitment by name
-dotns --password test-password register clear coolname42 --account default
+dotns register clear coolname42 --account default
 
 # Non-interactively discard pending commitments
 dotns register clear --discard
@@ -394,10 +396,10 @@ dotns register clear --discard
 dotns register clear coolname42 --discard
 
 # Non-interactively complete pending commitments
-dotns --password test-password register clear --register --account default
+dotns register clear --register --account default
 
 # Non-interactively complete one pending commitment
-dotns --password test-password register clear coolname42 --register --account default
+dotns register clear coolname42 --register --account default
 ```
 
 Unnamed `register clear --discard` and `register clear --register` intentionally apply to every
@@ -408,13 +410,13 @@ to that one commitment.
 
 ```bash
 # Register a subname under an existing domain
-dotns --password test-password register subname --name blog --parent coolname42 --account default
+dotns register subname --name blog --parent coolname42 --account default
 
 # Register subname for a different owner
-dotns --password test-password register subname --name blog --parent coolname42 --owner 0x000000000000000000000000000000000000dEaD --account default
+dotns register subname --name blog --parent coolname42 --owner 0x000000000000000000000000000000000000dEaD --account default
 
 # Skip indexing the subname into the owner's Label Store
-dotns --password test-password register subname --name blog --parent coolname42 --no-persist --account default
+dotns register subname --name blog --parent coolname42 --no-persist --account default
 ```
 
 ### Lookup (no auth required)
@@ -471,7 +473,7 @@ dotns content view dotns
 Set requires authentication:
 
 ```bash
-dotns --password test-password content set dotns bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi --account default
+dotns content set dotns bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi --account default
 ```
 
 ### Text Records
@@ -487,10 +489,10 @@ Set requires authentication (reads from stdin if value is omitted):
 
 ```bash
 # Set a text record
-dotns --password test-password text set alice email "alice@example.com" --account default
+dotns text set alice email "alice@example.com" --account default
 
 # Set from stdin
-echo "https://alice.dev" | dotns --password test-password text set alice url --account default
+echo "https://alice.dev" | dotns text set alice url --account default
 ```
 
 ### Personhood status
@@ -504,11 +506,11 @@ per-name grant or a Root origin; check a grant with `account grant`.
 
 ```bash
 # Status and pending names (`pop status` is an alias of `pop info`)
-dotns pop --password test-password --account default status
-dotns pop status --password test-password --account default
+dotns pop --account default status
+dotns pop status --account default
 dotns pop --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk" status
 dotns pop --key-uri //Alice status
-dotns pop --password test-password --account default info
+dotns pop --account default info
 dotns pop --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk" info
 dotns pop --key-uri //Alice info
 ```
@@ -534,7 +536,7 @@ queue is empty, `pop expire` sends no transaction. A device name's queue is its 
 dotns pop queue alice
 
 # Clear expired reservations from the front of its queue
-dotns pop expire alice --password test-password --account default
+dotns pop expire alice --account default
 ```
 
 ### Bulletin Storage
@@ -543,38 +545,38 @@ All bulletin commands require authentication.
 
 ```bash
 # Upload file
-dotns --password test-password bulletin upload ./image.png --account default
+dotns bulletin upload ./image.png --account default
 
 # Upload directory
-dotns --password test-password bulletin upload ./dist --account default
+dotns bulletin upload ./dist --account default
 
 # Upload directory with concurrency control (default 16, max 64)
-dotns --password test-password bulletin upload ./dist --concurrency 4 --account default
+dotns bulletin upload ./dist --concurrency 4 --account default
 
 # Force chunked upload for large files (streams from disk, low memory)
-dotns --password test-password bulletin upload ./large-file.zip --force-chunked --chunk-size 1048576 --account default
+dotns bulletin upload ./large-file.zip --force-chunked --chunk-size 1048576 --account default
 
 # Resume an interrupted upload
-dotns --password test-password bulletin upload ./large-file.zip --force-chunked --resume --account default
+dotns bulletin upload ./large-file.zip --force-chunked --resume --account default
 
 # Retry transient failures (default: 5, capped at 20)
-dotns --password test-password bulletin upload ./dist --max-retries 10 --account default
+dotns bulletin upload ./dist --max-retries 10 --account default
 
 # Print contenthash
-dotns --password test-password bulletin upload ./site.html --print-contenthash --account default
+dotns bulletin upload ./site.html --print-contenthash --account default
 
 # JSON output
-dotns --password test-password bulletin upload ./image.png --json --account default
+dotns bulletin upload ./image.png --json --account default
 
 # Upload profiling
-dotns --password test-password bulletin upload ./dist --profile-upload --account default
-dotns --password test-password bulletin upload ./dist --profile-upload --profile-output ./report.json --account default
+dotns bulletin upload ./dist --profile-upload --account default
+dotns bulletin upload ./dist --profile-upload --profile-output ./report.json --account default
 
 # Custom RPC
-dotns --password test-password bulletin upload ./image.png --bulletin-rpc wss://paseo-bulletin-next-rpc.polkadot.io --account default
+dotns bulletin upload ./image.png --bulletin-rpc wss://paseo-bulletin-next-rpc.polkadot.io --account default
 
 # Skip history
-dotns --password test-password bulletin upload ./image.png --no-history --account default
+dotns bulletin upload ./image.png --no-history --account default
 ```
 
 `bulletin upload --cache` writes the uploaded CID to your on-chain Store on the selected dotNS
@@ -650,26 +652,26 @@ dotns bulletin status 5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty
 dotns bulletin status 5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty --json
 
 # Resolve account from keystore
-dotns --password test-password bulletin status --account default
+dotns bulletin status --account default
 ```
 
 ### Account Management
 
 ```bash
 # Store mnemonic
-dotns auth --keystore-path ./keystore --password test-password set --account default --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk"
+dotns auth --keystore-path ./keystore set --account default --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk"
 
 # Store key-uri
-dotns auth --keystore-path ./keystore --password test-password set --account alice --key-uri //Alice
+dotns auth --keystore-path ./keystore set --account alice --key-uri //Alice
 
 # List stored accounts
-dotns auth --keystore-path ./keystore --password test-password list
+dotns auth --keystore-path ./keystore list
 
 # Switch default account
-dotns auth --keystore-path ./keystore --password test-password use default
+dotns auth --keystore-path ./keystore use default
 
 # Remove account
-dotns auth --keystore-path ./keystore --password test-password remove default
+dotns auth --keystore-path ./keystore remove default
 
 # Clear all credentials
 dotns auth --keystore-path ./keystore clear
@@ -685,7 +687,7 @@ dotns account address --key-uri //Alice
 dotns account info --key-uri //Alice
 
 # Map Substrate account to EVM address
-dotns --password test-password account map --account default
+dotns account map --account default
 
 # Check if address is mapped on-chain
 dotns account is-mapped 5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY
@@ -705,30 +707,30 @@ Label Store (see `store names`).
 
 ```bash
 # Claim your User Store (required once before setting values)
-dotns --password test-password store claim --account default
+dotns store claim --account default
 
 # Show Store address and deployment status
-dotns --password test-password store info --account default
+dotns store info --account default
 
 # List all values
-dotns --password test-password store list --account default
+dotns store list --account default
 
 # Get / set / delete values
-dotns --password test-password store get mykey --account default
-dotns --password test-password store set mykey "my value" --account default
-dotns --password test-password store delete mykey --account default
+dotns store get mykey --account default
+dotns store set mykey "my value" --account default
+dotns store delete mykey --account default
 
 # List the .dot names in your Label Store (second-level names only by default;
 # add --all to include subdomains), and cached CIDs
-dotns --password test-password store names --account default
-dotns --password test-password store names --all --account default
-dotns --password test-password store cids --account default
+dotns store names --account default
+dotns store names --all --account default
+dotns store cids --account default
 
 # Settle any pending names from the PoP controller into your Label Store
-dotns --password test-password store sync --account default
+dotns store sync --account default
 
 # JSON output (all subcommands)
-dotns --password test-password store info --json --account default
+dotns store info --json --account default
 ```
 
 ### Delegate
@@ -739,19 +741,19 @@ all your names. Operators may be an EVM address, SS58 address, or `.dot` label.
 
 ```bash
 # Delegate full control of one name
-dotns --password test-password delegate set coolname42 alice --account default
+dotns delegate set coolname42 alice --account default
 
 # Revoke the delegate on a name
-dotns --password test-password delegate revoke coolname42 --account default
+dotns delegate revoke coolname42 --account default
 
 # Show the current delegate for a name (no auth)
 dotns delegate status coolname42
 
 # Let an operator edit records on all your names
-dotns --password test-password delegate records alice --account default
+dotns delegate records alice --account default
 
 # Revoke record-editing access
-dotns --password test-password delegate records alice --revoke --account default
+dotns delegate records alice --revoke --account default
 
 # Show whether an operator may edit your records (no auth)
 dotns delegate records-status alice
@@ -766,7 +768,7 @@ transferring the current one away.
 
 ```bash
 # Set one of your names as the primary
-dotns --password test-password primary set coolname42 --account default
+dotns primary set coolname42 --account default
 
 # Show the primary name for an account (defaults to your own, no auth)
 dotns primary status
@@ -802,29 +804,29 @@ which forfeits redemption; then **reclaimable** by anyone through registration.
 dotns escrow status coolwebsite
 
 # List all your positions and the total locked
-dotns --password test-password escrow positions --account default
+dotns escrow positions --account default
 
 # Show your claimable pull-payment balance
-dotns --password test-password escrow balance --account default
+dotns escrow balance --account default
 
 # Release a name to start its refund cooldown and redeem window
-dotns --password test-password escrow release coolwebsite --account default
+dotns escrow release coolwebsite --account default
 
 # Take a released name back while its redeem window is open
-dotns --password test-password escrow redeem coolwebsite --account default
+dotns escrow redeem coolwebsite --account default
 
 # After cooldown, move the released deposit onto the pull-payment ledger
-dotns --password test-password escrow withdraw coolwebsite --account default
+dotns escrow withdraw coolwebsite --account default
 
 # Drain the pull-payment balance
-dotns --password test-password escrow claim-withdrawal --account default
+dotns escrow claim-withdrawal --account default
 
 # List entries in the time-locked refund ledger
-dotns --password test-password escrow refunds list --account default
+dotns escrow refunds list --account default
 
 # Claim a refund entry (or several) once its cooldown elapses
-dotns --password test-password escrow refunds claim <entryId> --account default
-dotns --password test-password escrow refunds claim-batch <id1> <id2> --account default
+dotns escrow refunds claim <entryId> --account default
+dotns escrow refunds claim-batch <id1> <id2> --account default
 ```
 
 ## Domain Classification

@@ -12,6 +12,7 @@ import {
 } from "../client/polkadotClient";
 import { formatNativeBalance } from "../utils/formatting";
 import {
+  redactRpcUrl,
   resolveRpc,
   resolveBulletinRpc,
   resolveKeystorePath,
@@ -300,7 +301,7 @@ async function connectAndAuthenticate(
       ? null
       : await resolveSigningAuth(options, keystorePath);
 
-  const rawClient = await step(`Connecting RPC ${rpc}`, async () =>
+  const rawClient = await step(`Connecting RPC ${redactRpcUrl(rpc)}`, async () =>
     createClient(getWsProvider(rpc)),
   );
   await step("Checking chain identity", async () => assertExpectedChain(rawClient, chainKind));
@@ -363,7 +364,7 @@ function logConfiguration(params: {
   console.log(chalk.bold("\n📋 Configuration\n"));
   console.log(chalk.gray("  CLI:       ") + chalk.white(versionLabel()));
   console.log(chalk.gray("  Env:       ") + chalk.white(params.environmentLabel));
-  console.log(chalk.gray("  RPC:       ") + chalk.white(params.rpc));
+  console.log(chalk.gray("  RPC:       ") + chalk.white(redactRpcUrl(params.rpc)));
   console.log(chalk.gray("  Chain:     ") + chalk.white(params.chainLabel));
   console.log(
     chalk.gray("  Token:     ") +

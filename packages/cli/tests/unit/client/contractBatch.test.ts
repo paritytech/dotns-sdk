@@ -1,0 +1,87 @@
+import { describe, expect, test } from "bun:test";
+import { ReviveClientWrapper, type PolkadotApiClient } from "../../../src/client/polkadotClient";
+
+const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
+const REGISTRAR = "0x00000000000000000000000000000000000000bb";
+const ESCROW = "0x00000000000000000000000000000000000000ee";
+const FIXED_WEIGHT = { ref_time: 7n, proof_size: 8n };
+
+type DryRunResult = { success: boolean; value: any };
+
+function fakeWrapper(dryRun: DryRunResult) {
+  const builtCalls: any[] = [];
+  let batchedCalls: any[] = [];
+  const signed: unknown[] = [];
+  const client = {
+    tx: {
+      Revive: {
+        call: (args: any) => {
+          builtCalls.push(args);
+          return { decodedCall: { type: "Revive", value: args } };
+        },
+      },
+      Utility: {
+        batch_all: ({ calls }: { calls: any[] }) => {
+          batchedCalls = calls;
+          return { decodedCall: { type: "Utility", calls } };
+        },
+      },
+    },
+    apis: { DryRunApi: { dry_run_call: async () => dryRun } },
+  } as unknown as PolkadotApiClient;
+
+  const wrapper = new ReviveClientWrapper(client);
+  Object.assign(wrapper, {
+    ensureAccountMapped: async () => {},
+    estimateGasForCall: async () => ({
+      success: true,
+      gasRequired: { referenceTime: 1n, proofSize: 2n },
+      storageDeposit: 0n,
+    }),
+    submitExtrinsic: async (extrinsic: unknown) => {
+      signed.push(extrinsic);
+      return { txHash: "0xbatch", events: [] };
+    },
+  });
+  return { wrapper, builtCalls, batched: () => batchedCalls, signed };
+}
+
+const calls = [
+  { contractAddress: REGISTRAR, encodedData: "0x01" },
+  { contractAddress: ESCROW, encodedData: "0x02", weightLimit: FIXED_WEIGHT },
+] as const;
+
+describe("submitContractBatch", () => {
+  test("signs one batch_all once the dry run succeeds", async () => {
+    const fake = fakeWrapper({ success: true, value: { execution_result: { success: true } } });
+
+    const hash = await fake.wrapper.submitContractBatch([...calls], ALICE, {} as never, () => {});
+
+    expect(hash).toBe("0xbatch");
+    expect(fake.signed).toHaveLength(1);
+    expect(fake.batched()).toHaveLength(2);
+    expect(fake.builtCalls[0].weight_limit).toEqual({ ref_time: 1n, proof_size: 2n });
+    expect(fake.builtCalls[1].weight_limit).toEqual(FIXED_WEIGHT);
+  });
+
+  test("signs nothing when the batch would fail", async () => {
+    const fake = fakeWrapper({
+      success: true,
+      value: { execution_result: { success: false, value: { error: "ContractReverted" } } },
+    });
+
+    await expect(
+      fake.wrapper.submitContractBatch([...calls], ALICE, {} as never, () => {}),
+    ).rejects.toThrow("Batch would fail");
+    expect(fake.signed).toHaveLength(0);
+  });
+
+  test("signs nothing when the dry run itself fails", async () => {
+    const fake = fakeWrapper({ success: false, value: "Unimplemented" });
+
+    await expect(
+      fake.wrapper.submitContractBatch([...calls], ALICE, {} as never, () => {}),
+    ).rejects.toThrow("Batch dry run failed");
+    expect(fake.signed).toHaveLength(0);
+  });
+});

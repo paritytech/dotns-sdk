@@ -12,7 +12,8 @@
 // it fails a GitHub Actions job directly.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 // The releasable packages, each with its own tag namespace. `tagGlob` lists that
 // namespace's tags; `tagPrefix` is stripped to recover the semver version.
@@ -111,11 +112,42 @@ function parseFlags(argv) {
   return flags;
 }
 
+// The deploy templates under examples/ call the reusable deploy workflow at a
+// release tag, which then runs that release's actions and CLI. They must name the
+// CLI release this commit builds, so copying a template never runs another one.
+const TEMPLATE_DIR = "examples";
+const DEPLOY_WORKFLOW_REF = /paritytech\/dotns-sdk\/\.github\/workflows\/deploy\.yml@([^\s"'`]+)/g;
+
+function yamlFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return yamlFiles(path);
+    return /\.ya?ml$/.test(entry.name) ? [path] : [];
+  });
+}
+
+function checkTemplatePins() {
+  const expected = `v${packageVersion("packages/cli")}`;
+  const stale = [];
+  for (const file of yamlFiles(TEMPLATE_DIR)) {
+    for (const match of readFileSync(file, "utf8").matchAll(DEPLOY_WORKFLOW_REF)) {
+      if (match[1] !== expected) stale.push(`${file} (@${match[1]})`);
+    }
+  }
+  if (stale.length > 0) {
+    fail(
+      `Deploy templates must call deploy.yml@${expected}, the CLI version: ${stale.join(", ")}.`,
+    );
+  }
+}
+
 // PR gate: the change may touch at most one package, and that package's version
-// must already lead its latest release tag.
+// must already lead its latest release tag. The deploy templates must pin the
+// current CLI version.
 function checkPullRequest(flags) {
   if (!flags.base || !flags.head)
     fail("pr mode requires --base <ref> --head <ref>.");
+  checkTemplatePins();
   const touched = packagesTouched(
     changedFiles([`${flags.base}...${flags.head}`]),
   );
@@ -155,6 +187,7 @@ function checkRelease(flags) {
   const pkg = packageForTag(flags.tag);
   const tagVersion = flags.tag.slice(pkg.tagPrefix.length);
 
+  if (pkg.id === "cli") checkTemplatePins();
   const version = packageVersion(pkg.dir);
   if (tagVersion !== version) {
     fail(

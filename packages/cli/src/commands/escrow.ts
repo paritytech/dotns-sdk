@@ -1,5 +1,5 @@
 import { type Address } from "viem";
-import { type DotnsContext, read, write, ownEvmAddress } from "../core/context";
+import { type DotnsContext, read, write, writeBatch, ownEvmAddress } from "../core/context";
 import { DOTNS_NAME_ESCROW_ABI, DOTNS_REGISTRAR_ABI } from "../utils/constants";
 import { computeDomainTokenId, normaliseName } from "../core/naming";
 import { isSameEvmAddress } from "../utils/address";
@@ -96,10 +96,17 @@ export async function getPendingWithdrawal(ctx: DotnsContext, recipient: Address
   );
 }
 
-export type ReleaseResult = { approveTxHash: string; releaseTxHash: string; tokenId: bigint };
+export type ReleaseResult = { txHash: string; tokenId: bigint };
 
-/// Approves the escrow on the registrar then calls `release`. The preflight checks run before
-/// the approve so a name the escrow would reject never leaves a dangling approval behind.
+// `release` cannot be dry-run on its own before the approve lands, so it gets a fixed weight
+// cap well above what a release uses and well within a block. Unused weight is refunded, and
+// the whole batch is dry-run before it is signed.
+const RELEASE_WEIGHT_LIMIT = { ref_time: 50_000_000_000n, proof_size: 2_097_152n };
+
+/// Approves the escrow on the registrar and calls `release` in one atomic batch: when the
+/// release fails, the approve is undone with it, so a records delegate set through a
+/// single-token approval stays in place. The preflight checks run first, so a name the
+/// escrow would reject never reaches the chain.
 export async function releaseName(ctx: DotnsContext, name: string): Promise<ReleaseResult> {
   const inspection = await inspectName(ctx, name);
   assertRegistered(inspection, "release");
@@ -110,27 +117,27 @@ export async function releaseName(ctx: DotnsContext, name: string): Promise<Rele
   assertReleasable(inspection, signer, nowSeconds());
   const { tokenId } = inspection;
 
-  const approveTxHash = await write(
+  const txHash = await writeBatch(
     ctx,
-    ctx.contracts.DOTNS_REGISTRAR,
-    0n,
-    DOTNS_REGISTRAR_ABI,
-    "approve",
-    [ctx.contracts.DOTNS_NAME_ESCROW, tokenId],
-    "Approve escrow",
+    [
+      {
+        address: ctx.contracts.DOTNS_REGISTRAR,
+        abi: DOTNS_REGISTRAR_ABI,
+        functionName: "approve",
+        args: [ctx.contracts.DOTNS_NAME_ESCROW, tokenId],
+      },
+      {
+        address: ctx.contracts.DOTNS_NAME_ESCROW,
+        abi: DOTNS_NAME_ESCROW_ABI,
+        functionName: "release",
+        args: [tokenId],
+        weightLimit: RELEASE_WEIGHT_LIMIT,
+      },
+    ],
+    "Approve escrow and release",
   );
 
-  const releaseTxHash = await write(
-    ctx,
-    ctx.contracts.DOTNS_NAME_ESCROW,
-    0n,
-    DOTNS_NAME_ESCROW_ABI,
-    "release",
-    [tokenId],
-    "Release",
-  );
-
-  return { approveTxHash, releaseTxHash, tokenId };
+  return { txHash, tokenId };
 }
 
 export type RedeemResult = { domain: string; tokenId: bigint; txHash: string };

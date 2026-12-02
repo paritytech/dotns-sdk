@@ -224,7 +224,7 @@
           >
             <p class="text-sm font-medium text-ink">No benchmark history yet</p>
             <p class="mt-1 text-xs text-muted">
-              Once a daily or on-demand run completes, durations will appear
+              Once a daily run completes, durations will appear
               here.
             </p>
           </div>
@@ -703,12 +703,10 @@
           summaryCards.innerHTML = `
           <article class="col-span-full rounded-[1.5rem] border border-border bg-panel p-8 text-center">
             <p class="text-lg font-semibold text-ink mb-2">No benchmark data yet</p>
-            <p class="text-sm text-muted mb-4">Benchmarks run automatically each night or can be triggered on demand.</p>
+            <p class="text-sm text-muted mb-4">Benchmarks run automatically each night.</p>
             <div class="text-sm text-muted space-y-1">
-              <p>To trigger a benchmark run:</p>
-              <p class="text-ink">1. Open a new issue with the <code class="rounded bg-panel-secondary px-2 py-0.5 text-accent">Benchmark Request</code> template</p>
-              <p class="text-ink">2. Select the sizes you want to benchmark</p>
-              <p class="text-ink">3. Results will appear here once the workflow completes</p>
+              <p>Maintainers can start a run from the <code class="rounded bg-panel-secondary px-2 py-0.5 text-accent">Daily Deploy Sized Benchmarks</code> workflow.</p>
+              <p class="text-ink">Results will appear here once the workflow completes</p>
             </div>
           </article>
         `;

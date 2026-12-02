@@ -3,8 +3,13 @@ description: Look up, register, and set contenthash for a DotNS domain or subnam
 
 inputs:
   mnemonic:
-    description: "BIP39 mnemonic for DotNS on-chain operations"
-    required: true
+    description: "BIP39 mnemonic for DotNS on-chain operations; required unless key-uri is set"
+    required: false
+    default: ""
+  key-uri:
+    description: "Substrate key URI for dev/test (e.g. //Alice), used when no mnemonic is set"
+    required: false
+    default: ""
   rpc:
     description: "WebSocket RPC endpoint (default: CLI built-in)"
     required: false
@@ -43,6 +48,17 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Check signing account
+      shell: bash
+      run: |
+        if [[ -z "$HAS_MNEMONIC" && -z "$KEY_URI" ]]; then
+          echo "::error::Pass the dotns-mnemonic secret or the key-uri input to sign DotNS operations."
+          exit 1
+        fi
+      env:
+        HAS_MNEMONIC: ${{ inputs.mnemonic != '' && 'yes' || '' }}
+        KEY_URI: ${{ inputs.key-uri }}
+
     - name: Check base domain existence
       id: check-base
       shell: bash
@@ -117,7 +133,7 @@ runs:
       if: steps.check-base.outputs.exists != 'true' && inputs.register-base == 'true'
       shell: bash
       run: |
-        echo "::add-mask::$DOTNS_MNEMONIC"
+        [[ -z "$DOTNS_MNEMONIC" ]] || echo "::add-mask::$DOTNS_MNEMONIC"
 
         # Names of 5 characters or fewer classify as Reserved and must be
         # registered through the governance (registerReserved) path, which is
@@ -156,6 +172,7 @@ runs:
         exit 1
       env:
         DOTNS_MNEMONIC: ${{ inputs.mnemonic }}
+        DOTNS_KEY_URI: ${{ inputs.key-uri }}
         DOTNS_ENV: ${{ inputs.env }}
         BASENAME: ${{ inputs.basename }}
         MAX_RETRIES: ${{ inputs.max-retries }}
@@ -169,32 +186,53 @@ runs:
       if: inputs.mode == 'preview'
       shell: bash
       run: |
+        set -euo pipefail
+
         LOOKUP_DOMAIN="${SUBNAME}.${BASENAME}"
 
-        if RESULT=$(dotns lookup name "$LOOKUP_DOMAIN" --json 2>&1); then
-          EXISTS=$(echo "$RESULT" | jq -r '.exists')
-          OWNER=$(echo "$RESULT" | jq -r '.owner')
-          echo "exists=$EXISTS" >> "$GITHUB_OUTPUT"
-          echo "owner=$OWNER" >> "$GITHUB_OUTPUT"
-
-          if [[ "$EXISTS" == "true" ]]; then
-            echo "::notice::Subname ${LOOKUP_DOMAIN}.dot already exists (owner: $OWNER) — skipping registration"
+        # Same contract as the base-domain check: retry, capture stdout only, and
+        # fail closed when the lookup never succeeds.
+        RESULT=""
+        for attempt in $(seq 1 "$MAX_RETRIES"); do
+          if RESULT=$(dotns lookup name "$LOOKUP_DOMAIN" --json); then
+            break
           fi
-        else
-          echo "exists=false" >> "$GITHUB_OUTPUT"
-          echo "owner=" >> "$GITHUB_OUTPUT"
-          echo "::warning::Subname lookup failed — will attempt registration"
+          RESULT=""
+          if [[ "$attempt" -lt "$MAX_RETRIES" ]]; then
+            echo "::warning::Subname lookup attempt ${attempt}/${MAX_RETRIES} failed; retrying in ${RETRY_DELAY}s"
+            sleep "$RETRY_DELAY"
+          fi
+        done
+
+        if [[ -z "$RESULT" ]]; then
+          echo "::error::Could not determine whether ${LOOKUP_DOMAIN}.dot is registered after ${MAX_RETRIES} attempts."
+          echo "This is usually a transient RPC failure; re-run the job."
+          exit 1
+        fi
+
+        EXISTS=$(echo "$RESULT" | jq -r '.exists')
+        OWNER=$(echo "$RESULT" | jq -r '.owner')
+        {
+          echo "exists=$EXISTS"
+          echo "owner=$OWNER"
+        } >> "$GITHUB_OUTPUT"
+
+        if [[ "$EXISTS" == "true" ]]; then
+          echo "::notice::Subname ${LOOKUP_DOMAIN}.dot already exists (owner: $OWNER), skipping registration"
         fi
       env:
         SUBNAME: ${{ inputs.subname }}
         BASENAME: ${{ inputs.basename }}
         DOTNS_ENV: ${{ inputs.env }}
+        MAX_RETRIES: ${{ inputs.max-retries }}
+        RETRY_DELAY: ${{ inputs.retry-delay }}
+        NODE_NO_WARNINGS: "1"
 
     - name: Register subname
       if: inputs.mode == 'preview' && steps.check-subname.outputs.exists != 'true'
       shell: bash
       run: |
-        echo "::add-mask::$DOTNS_MNEMONIC"
+        [[ -z "$DOTNS_MNEMONIC" ]] || echo "::add-mask::$DOTNS_MNEMONIC"
 
         for ATTEMPT in $(seq 1 "$MAX_RETRIES"); do
           echo "Register subname attempt $ATTEMPT/$MAX_RETRIES"
@@ -240,6 +278,7 @@ runs:
         exit 1
       env:
         DOTNS_MNEMONIC: ${{ inputs.mnemonic }}
+        DOTNS_KEY_URI: ${{ inputs.key-uri }}
         DOTNS_ENV: ${{ inputs.env }}
         SUBNAME: ${{ inputs.subname }}
         BASENAME: ${{ inputs.basename }}
@@ -252,7 +291,7 @@ runs:
     - name: Set contenthash
       shell: bash
       run: |
-        echo "::add-mask::$DOTNS_MNEMONIC"
+        [[ -z "$DOTNS_MNEMONIC" ]] || echo "::add-mask::$DOTNS_MNEMONIC"
 
         ARGS=("$DOMAIN" "$CID")
         [[ -n "$RPC" ]] && ARGS+=(--rpc "$RPC")
@@ -273,6 +312,7 @@ runs:
         exit 1
       env:
         DOTNS_MNEMONIC: ${{ inputs.mnemonic }}
+        DOTNS_KEY_URI: ${{ inputs.key-uri }}
         DOTNS_ENV: ${{ inputs.env }}
         DOMAIN: ${{ inputs.domain }}
         CID: ${{ inputs.cid }}

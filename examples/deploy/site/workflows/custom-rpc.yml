@@ -33,7 +33,7 @@ jobs:
   deploy:
     name: Deploy to Local Chain
     needs: build
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@main
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.0
     with:
       basename: test-app
       artifact-name: site

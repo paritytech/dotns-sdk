@@ -44,16 +44,16 @@ on:
         default: "release"
 
       sdk-ref:
-        description: "dotns-sdk ref used for checked out composite actions and source builds"
+        description: "dotns-sdk ref used for checked out composite actions and source builds (default: the commit this workflow was called at)"
         required: false
         type: string
-        default: "main"
+        default: ""
 
       sdk-repository:
-        description: "Repository used for checked out composite actions and source builds"
+        description: "Repository used for checked out composite actions and source builds (default: the repository this workflow was called from)"
         required: false
         type: string
-        default: "paritytech/dotns-sdk"
+        default: ""
 
       use-car:
         description: "Merkleize with IPFS CLI and upload as a single CAR file"
@@ -62,7 +62,7 @@ on:
         default: true
 
       key-uri:
-        description: "Substrate key URI for dev/test (e.g., //Alice)"
+        description: "Substrate key URI for dev/test (e.g., //Alice), used for DotNS operations when the dotns-mnemonic secret is not passed"
         required: false
         type: string
 
@@ -114,8 +114,8 @@ on:
 
     secrets:
       dotns-mnemonic:
-        description: "BIP39 mnemonic for DotNS on-chain operations (register, contenthash)"
-        required: true
+        description: "BIP39 mnemonic for DotNS on-chain operations (register, contenthash); required unless the key-uri input is set"
+        required: false
 
       bulletin-mnemonic:
         description: "BIP39 mnemonic for Bulletin uploads (defaults to //Alice dev seed)"
@@ -165,10 +165,12 @@ jobs:
 
     steps:
       - name: Checkout actions
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: ${{ inputs.sdk-repository }}
-          ref: ${{ inputs.sdk-ref }}
+          # By default the actions and the CLI version come from the same commit as
+          # this workflow, so a caller pinned to a release tag runs that release.
+          repository: ${{ inputs.sdk-repository || job.workflow_repository }}
+          ref: ${{ inputs.sdk-ref || job.workflow_sha }}
           sparse-checkout: |
             .github/actions
             packages/cli
@@ -179,12 +181,12 @@ jobs:
             bun.lock
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
 
       - name: Download build artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ${{ inputs.artifact-name }}
           path: build
@@ -244,18 +246,23 @@ jobs:
           HASH=$(find build -type f -exec sha256sum {} \; | sort | sha256sum | cut -d' ' -f1)
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
           echo "Build hash: $HASH"
+          # Bulletin keeps stored data for a bounded window (about 14 days) and does
+          # not renew it, while a cache entry lives as long as it is read. Keying the
+          # cache on the current week makes a cached CID at most 7 days old, so an
+          # unchanged build is stored again before its data can lapse.
+          echo "week=$(( $(date +%s) / 604800 ))" >> "$GITHUB_OUTPUT"
 
       - name: Check deployment cache
         id: cache
         if: inputs.skip-cache != true
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deploy-cache
           # Scope the cache to the environment: a CID is only valid on the
           # bulletin chain it was uploaded to, so content cached for one env
           # must not be reused for another. Bump the suffix to force a
           # re-upload after a bulletin chain migration within the same env.
-          key: deploy-${{ inputs.env }}-next-${{ steps.hash.outputs.hash }}
+          key: deploy-${{ inputs.env }}-next-${{ steps.hash.outputs.hash }}-w${{ steps.hash.outputs.week }}
 
       - name: Load cached CID
         id: cached
@@ -284,12 +291,16 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true' && inputs.use-car
         shell: bash
         run: |
-          # Install IPFS Kubo if not already available
+          # Install IPFS Kubo if not already available, checked against the SHA-512
+          # its v0.33.2 release publishes before anything is extracted.
           if ! command -v ipfs &>/dev/null; then
             echo "Installing IPFS Kubo..."
-            wget -qO- https://dist.ipfs.tech/kubo/v0.33.2/kubo_v0.33.2_linux-amd64.tar.gz | tar xz
+            KUBO_TARBALL="${RUNNER_TEMP}/kubo.tar.gz"
+            wget -qO "$KUBO_TARBALL" https://github.com/ipfs/kubo/releases/download/v0.33.2/kubo_v0.33.2_linux-amd64.tar.gz
+            echo "9be2ba96fb313c5f85fb9539d1bbca3d0036f0bb2affff3879dc1ba485acbe17e22c7eb3cad88ed0420ea56ab739947ea26123c5ecd1d46445a83804308760fa  $KUBO_TARBALL" | sha512sum -c -
+            tar xzf "$KUBO_TARBALL"
             sudo mv kubo/ipfs /usr/local/bin/
-            rm -rf kubo
+            rm -rf kubo "$KUBO_TARBALL"
           fi
 
           ipfs init --profile server 2>/dev/null || true
@@ -342,6 +353,7 @@ jobs:
         uses: ./.github/actions/dotns
         with:
           mnemonic: ${{ secrets.dotns-mnemonic }}
+          key-uri: ${{ inputs.key-uri }}
           env: ${{ inputs.env }}
           rpc: ${{ inputs.rpc }}
           basename: ${{ inputs.basename }}

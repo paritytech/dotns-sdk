@@ -6,10 +6,12 @@ on:
     paths:
       - ".github/workflows/**"
       - ".github/actions/**"
+      - ".github/actionlint.yaml"
   pull_request:
     paths:
       - ".github/workflows/**"
       - ".github/actions/**"
+      - ".github/actionlint.yaml"
 
 permissions:
   contents: read
@@ -19,11 +21,37 @@ jobs:
     name: actionlint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Run actionlint
-        uses: docker://rhysd/actionlint:latest
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
         env:
           SHELLCHECK_OPTS: "-e SC2129 -e SC2086 -e SC2193"
         with:
           args: -color
+
+      # actionlint does not read the run: scripts of composite actions, so each
+      # step's script is extracted and shellchecked with the same exclusions.
+      # ${{ }} expressions are replaced first, as actionlint does.
+      - name: Shellcheck composite actions
+        env:
+          SHELLCHECK_OPTS: "-e SC2129 -e SC2086 -e SC2193"
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/action-scripts"
+          mkdir -p "$out"
+          for action in .github/actions/*/action.yml; do
+            name=$(basename "$(dirname "$action")")
+            count=$(yq '[.runs.steps[] | select(has("run"))] | length' "$action")
+            for ((i = 0; i < count; i++)); do
+              script="${out}/${name}-${i}.sh"
+              {
+                echo '#!/usr/bin/env bash'
+                yq "[.runs.steps[] | select(has(\"run\"))][${i}].run" "$action" |
+                  sed -E 's/\$\{\{[^}]*\}\}/GHA_EXPRESSION/g'
+              } > "$script"
+            done
+          done
+          # The library is sourced, so it has no shebang; it is checked on its own,
+          # so the scripts that source it need not follow it (SC1091).
+          shellcheck -s bash -e SC1091 "$out"/*.sh .github/actions/lib/*.sh

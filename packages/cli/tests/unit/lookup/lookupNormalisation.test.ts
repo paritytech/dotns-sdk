@@ -20,6 +20,8 @@ const BLOG_ALICE_NODE = under(ALICE_NODE, "blog");
 const seenArgs: Record<string, unknown[][]> = {};
 // Per-test switch for whether the device name's node currently has a registry record.
 let deviceNode: Hex | undefined;
+// Per-test switch that makes the registry's owner() revert.
+let ownerReadError: Error | undefined;
 
 function fakeRead(
   _ctx: unknown,
@@ -37,7 +39,10 @@ function fakeRead(
   const node = args[0];
   const isKnown = node === BLOG_ALICE_NODE || node === deviceNode;
   if (functionName === "recordExists") return isKnown;
-  if (functionName === "owner") return isKnown ? SUBNAME_OWNER : zeroAddress;
+  if (functionName === "owner") {
+    if (ownerReadError) throw ownerReadError;
+    return isKnown ? SUBNAME_OWNER : zeroAddress;
+  }
   if (functionName === "resolver") return zeroAddress;
   if (functionName === "getLabelStore") return zeroAddress;
   if (functionName === "chatKey") return "0x";
@@ -68,6 +73,7 @@ const namingCtx = {
 
 beforeEach(() => {
   for (const key of Object.keys(seenArgs)) delete seenArgs[key];
+  ownerReadError = undefined;
   clearTldInfoCache();
 });
 
@@ -153,5 +159,12 @@ describe("lookup folds subnames per label", () => {
     expect(result.registered).toBe(false);
     expect(result.ownerEvm).toBe(zeroAddress);
     expect(result.ownerSubstrate).toBe("(none)");
+  });
+
+  test("performOwnerOfLookup surfaces a failed owner read", async () => {
+    for (const message of ["Contract reverted", "Contract does not exist"]) {
+      ownerReadError = new Error(message);
+      await expect(performOwnerOfLookup(namingCtx, "alice")).rejects.toThrow(message);
+    }
   });
 });

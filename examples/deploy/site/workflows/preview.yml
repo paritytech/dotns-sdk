@@ -37,7 +37,7 @@ jobs:
     name: Deploy Preview
     needs: build
     if: github.event_name == 'pull_request'
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@main
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.0
     with:
       basename: my-app
       artifact-name: site
@@ -46,19 +46,19 @@ jobs:
       register-base: true
       max-retries: 5
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
 
   deploy-production:
     name: Deploy Production
     needs: build
     if: github.event_name == 'push'
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@main
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.0
     with:
       basename: my-app
       artifact-name: site
       mode: production
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
 
   comment:
     name: Comment on PR

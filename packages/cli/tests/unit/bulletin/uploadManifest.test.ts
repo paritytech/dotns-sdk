@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   completedBlocksFromManifest,
@@ -99,5 +99,30 @@ describe("upload manifest resume behavior", () => {
     expect(map.size).toBe(2);
     expect(map.get(0)?.length).toBe(200);
     expect(map.get(1)?.cid).toBe("cid-1");
+  });
+
+  test("creates the manifest directory as 0700 and manifests as 0600", async () => {
+    const nestedDirectory = path.join(manifestTestDirectory, "nested");
+    process.env.DOTNS_UPLOAD_MANIFEST_DIR = nestedDirectory;
+    const identity = makeIdentity("modes");
+    const manifestId = createUploadManifestId(identity);
+
+    await saveManifest({
+      version: 1,
+      id: manifestId,
+      fingerprint: "",
+      inputPath: identity.inputPath,
+      fileSize: identity.fileSize,
+      fileMtimeMs: identity.fileMtimeMs,
+      chunkSize: identity.chunkSize,
+      totalBlocks: 1,
+      completedBlocks: [],
+      createdAtIso: new Date().toISOString(),
+      updatedAtIso: new Date().toISOString(),
+      type: "file",
+    });
+
+    expect(statSync(nestedDirectory).mode & 0o777).toBe(0o700);
+    expect(statSync(path.join(nestedDirectory, `${manifestId}.json`)).mode & 0o777).toBe(0o600);
   });
 });
