@@ -73,6 +73,7 @@ function queueJson(queue: ReservationQueueState) {
     blocked: queue.blocked,
     clearable: queue.clearable,
     releasable: queue.releasable,
+    endsOnClear: queue.endsOnClear,
   };
 }
 

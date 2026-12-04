@@ -86,3 +86,23 @@ export async function checkProtocolVersion(ctx: DotnsContext): Promise<string> {
   if (!isSupportedProtocolVersion(declared)) throw new UnsupportedProtocolVersionError(declared);
   return declared;
 }
+
+// Orders two dotted release numbers ("1.1.0" < "2.0.0"), part by part.
+function compareVersions(a: string, b: string): number {
+  const left = a.split(".").map(Number);
+  const right = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const difference = (left[i] ?? 0) - (right[i] ?? 0);
+    if (difference !== 0) return Math.sign(difference);
+  }
+  return 0;
+}
+
+// Whether the network runs protocol `minimum` or a later release, for behaviour that
+// differs between the supported releases. Throws UnsupportedProtocolVersionError when the
+// network declares none, or a release outside SUPPORTED_PROTOCOL_VERSIONS.
+export async function runsProtocolAtLeast(ctx: DotnsContext, minimum: string): Promise<boolean> {
+  const declared = await readProtocolVersion(ctx);
+  if (!isSupportedProtocolVersion(declared)) throw new UnsupportedProtocolVersionError(declared);
+  return compareVersions(declared, minimum) >= 0;
+}

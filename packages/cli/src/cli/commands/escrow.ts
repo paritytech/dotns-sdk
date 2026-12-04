@@ -1,4 +1,5 @@
 import { printCommandHeader } from "../ui";
+import { runsProtocolAtLeast } from "../../core/protocolVersion";
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
@@ -277,6 +278,16 @@ export function attachEscrowCommands(root: Command) {
           console.error(
             chalk.yellow(
               `⚠  ${name} has a records delegate (${delegate}); releasing it to the escrow removes that delegation.`,
+            ),
+          );
+        }
+
+        // From dotNS 2.0.0 the escrow clears the name when it takes custody.
+        const clearsRecords = await maybeQuiet(jsonOutput, () => runsProtocolAtLeast(ctx, "2.0.0"));
+        if (!jsonOutput && clearsRecords) {
+          console.error(
+            chalk.yellow(
+              `⚠  Releasing ${name} clears its records and subnames (address, contenthash, text records and every subname under it); redeeming does not restore them.`,
             ),
           );
         }

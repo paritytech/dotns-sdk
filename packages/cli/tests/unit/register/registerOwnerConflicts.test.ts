@@ -8,6 +8,8 @@ test("register domain rejects --owner with --transfer", async () => {
   const result = await runDotnsCli([
     "register",
     "domain",
+    "--name",
+    "coolname",
     "--owner",
     TEST_OWNER_EVM_ADDRESS,
     "--transfer",
@@ -22,6 +24,8 @@ test("register domain rejects --owner with --reverse", async () => {
   const result = await runDotnsCli([
     "register",
     "domain",
+    "--name",
+    "coolname",
     "--owner",
     TEST_OWNER_EVM_ADDRESS,
     "--reverse",
@@ -34,6 +38,8 @@ test("register domain rejects --owner with --governance", async () => {
   const result = await runDotnsCli([
     "register",
     "domain",
+    "--name",
+    "coolname",
     "--owner",
     TEST_OWNER_EVM_ADDRESS,
     "--governance",

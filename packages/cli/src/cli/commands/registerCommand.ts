@@ -43,12 +43,12 @@ export function attachRegisterCommand(root: Command) {
   const domainCommand = registerCommand
     .command("domain")
     .description("Register a new base domain")
-    .option("-n, --name <label>", "Domain label to register (bare label, without the TLD)")
+    .requiredOption("-n, --name <label>", "Domain label to register (bare label, without the TLD)")
     .option("-r, --reverse", "Enable reverse record registration", false)
     .option("-g, --governance", "Use governance registration path", false)
     .option(
       "-o, --owner <address>",
-      "Register on behalf of another address (an EVM address, SS58 address, or domain name). Caller pays the price into the protocol fee pot; owner receives the NFT with no refundable deposit. Mutually exclusive with --transfer, --reverse, --governance.",
+      "Register on behalf of another address (an EVM address, SS58 address, or domain name). Caller pays the price; owner receives the NFT. From dotNS 2.0.0 the price is the owner's refundable deposit; before, it goes to the protocol fee pot. Mutually exclusive with --transfer, --reverse, --governance.",
     )
     .option("--transfer", "Transfer domain after registration", false)
     .option("--to <destination>", "Transfer destination (EVM address, SS58, or domain label)")

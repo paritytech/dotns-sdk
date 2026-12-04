@@ -14,7 +14,9 @@ import {
   deleteCommitmentRecord,
   decryptCommitmentSecret,
   resolveManifestCredential,
+  UnrevealableCommitmentError,
 } from "../../../src/commands/registrationManifest";
+import { encryptKeystorePayload } from "../../../src/cli/keystore/crypto";
 import { ENV as CLI_ENV } from "../../../src/cli/env";
 
 const ENV = "paseo-v2";
@@ -79,8 +81,8 @@ describe("registration manifest persistence", () => {
     expect(record.pricingVersion).toBe(PRICING_VERSION.toString());
     // The reveal reconstructs the commitment preimage from these, so BigInt() must
     // round-trip the full uint256 without precision loss.
-    expect(BigInt(record.maxPrice!)).toBe(MAX_PRICE);
-    expect(BigInt(record.pricingVersion!)).toBe(PRICING_VERSION);
+    expect(BigInt(record.maxPrice)).toBe(MAX_PRICE);
+    expect(BigInt(record.pricingVersion)).toBe(PRICING_VERSION);
   });
 
   test("encrypts the secret at rest (never stored in plaintext)", () => {
@@ -101,6 +103,48 @@ describe("registration manifest persistence", () => {
     save("coolname", "2026-06-02T12:00:00.000Z");
     const record = findCommitmentRecord(ENV, CALLER, "coolname")!;
     expect(() => decryptCommitmentSecret(record, "wrong password")).toThrow();
+  });
+
+  test("refuses a record whose readable fields were changed after it was written", () => {
+    save("coolname", "2026-06-02T12:00:00.000Z", { transferDestination: OWNER });
+    const record = findCommitmentRecord(ENV, CALLER, "coolname")!;
+    const edits = {
+      transferDestination: "0x3333333333333333333333333333333333333333",
+      owner: "0x3333333333333333333333333333333333333333",
+      maxPrice: (MAX_PRICE * 2n).toString(),
+      pricingVersion: "1",
+      reserved: true,
+      governance: true,
+      commitmentHash: "0x" + "ef".repeat(32),
+      env: "previewnet",
+      caller: "0x3333333333333333333333333333333333333333",
+      label: "othername",
+    };
+    for (const [field, value] of Object.entries(edits)) {
+      const edited = { ...record, [field]: value };
+      expect(() => decryptCommitmentSecret(edited, PASSWORD)).toThrow(UnrevealableCommitmentError);
+      expect(() => decryptCommitmentSecret(edited, PASSWORD)).toThrow(field);
+    }
+    const withoutTransfer = { ...record, transferDestination: undefined };
+    expect(() => decryptCommitmentSecret(withoutTransfer, PASSWORD)).toThrow("transferDestination");
+  });
+
+  test("accepts a record whose addresses differ from the sealed copy only in case", () => {
+    save("coolname", "2026-06-02T12:00:00.000Z");
+    const record = findCommitmentRecord(ENV, CALLER, "coolname")!;
+    const recased = { ...record, owner: OWNER.toUpperCase().replace("0X", "0x") as typeof OWNER };
+    expect(decryptCommitmentSecret(recased, PASSWORD)).toBe(SECRET);
+  });
+
+  test("refuses a record without a sealed copy of its fields", () => {
+    save("coolname", "2026-06-02T12:00:00.000Z");
+    const record = findCommitmentRecord(ENV, CALLER, "coolname")!;
+    const unsealed = {
+      ...record,
+      encryptedSecret: encryptKeystorePayload({ secret: SECRET }, PASSWORD),
+    };
+    expect(() => decryptCommitmentSecret(unsealed, PASSWORD)).toThrow(UnrevealableCommitmentError);
+    expect(() => decryptCommitmentSecret(unsealed, PASSWORD)).toThrow("no sealed copy");
   });
 
   test("lists records for the env + caller, newest commit first", () => {

@@ -166,11 +166,6 @@
     "name": "initialize",
     "inputs": [
       {
-        "name": "initialOwner",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
         "name": "protocolRegistry_",
         "type": "address",
         "internalType": "address"
@@ -198,7 +193,7 @@
     "inputs": [],
     "outputs": [
       {
-        "name": "",
+        "name": "owner_",
         "type": "address",
         "internalType": "address"
       }
@@ -230,26 +225,6 @@
       }
     ],
     "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "renounceOwnership",
-    "inputs": [],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "transferOwnership",
-    "inputs": [
-      {
-        "name": "newOwner",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -359,25 +334,6 @@
     "inputs": [
       {
         "name": "newImplementation",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "OwnershipTransferred",
-    "inputs": [
-      {
-        "name": "previousOwner",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      },
-      {
-        "name": "newOwner",
         "type": "address",
         "indexed": true,
         "internalType": "address"
@@ -523,6 +479,11 @@
   },
   {
     "type": "error",
+    "name": "MaintainerNotAllowed",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "NotAuthorised",
     "inputs": [
       {
@@ -539,10 +500,10 @@
   },
   {
     "type": "error",
-    "name": "OwnableInvalidOwner",
+    "name": "NotRootOrMaintainer",
     "inputs": [
       {
-        "name": "owner",
+        "name": "account",
         "type": "address",
         "internalType": "address"
       }
@@ -574,5 +535,10 @@
         "internalType": "bytes32"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "ZeroProtocolRegistry",
+    "inputs": []
   }
 ]

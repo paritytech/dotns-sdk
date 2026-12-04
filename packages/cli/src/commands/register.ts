@@ -52,6 +52,8 @@ import {
   readCurrentPricingVersion,
 } from "../core/naming";
 import { inspectName } from "./inspectName";
+import { liveGranteeOf } from "./accountChecks";
+import { runsProtocolAtLeast } from "../core/protocolVersion";
 import { explainUnavailable } from "./preflight";
 import { convertWeiToNative, nowSeconds } from "../utils/formatting";
 
@@ -179,6 +181,46 @@ export async function ensureDomainNotRegistered(ctx: DotnsContext, name: string)
     .then((inspection) => explainUnavailable(inspection, nowSeconds()))
     .catch(() => undefined);
   throw new DomainUnavailableError(await formatDomainName(ctx, label), detail);
+}
+
+// The first release whose paid registration refuses a name under a live grant.
+const GRANTED_NAMES_RESERVED_FROM = "2.0.0";
+
+// Refuses a paid registration of a name under a live grant, which `register()` rejects
+// with NameGranted for every caller from GRANTED_NAMES_RESERVED_FROM: a granted name is
+// registered only through `registerReserved`, which spends the grant and mints to its caller.
+export class NameGrantedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NameGrantedError";
+  }
+}
+
+export async function ensureNotGranted(
+  ctx: DotnsContext,
+  name: string,
+  owner: Address,
+): Promise<void> {
+  if (!(await runsProtocolAtLeast(ctx, GRANTED_NAMES_RESERVED_FROM))) return;
+  const label = await normaliseName(ctx, name);
+  const grantee = await liveGranteeOf(ctx, label);
+  if (grantee === null) return;
+  const domain = await formatDomainName(ctx, label);
+  if (checksumAddress(grantee) !== checksumAddress(owner)) {
+    throw new NameGrantedError(
+      `${domain} is granted to ${grantee} and cannot be registered by anyone else.`,
+    );
+  }
+  if (checksumAddress(await ownEvmAddress(ctx)) !== checksumAddress(grantee)) {
+    throw new NameGrantedError(
+      `${domain} is granted to ${grantee}: only that account can register it, through the ` +
+        `governance path.`,
+    );
+  }
+  throw new NameGrantedError(
+    `${domain} is granted to ${grantee}: register it through the governance path ` +
+      `(\`dotns register domain --name ${label} --governance\`).`,
+  );
 }
 
 export type GenerateCommitmentOptions = {
@@ -779,6 +821,7 @@ export async function registerName(
 ): Promise<RegistrationResult> {
   const label = await normaliseName(ctx, name);
   await ensureDomainNotRegistered(ctx, label);
+  await ensureNotGranted(ctx, label, opts.owner ?? (await ownEvmAddress(ctx)));
 
   const { commitment, registration } = await commitRegistration(ctx, label, opts);
   await waitForMinimumCommitmentAge(ctx, commitment, { commitmentBuffer: opts.commitmentBuffer });

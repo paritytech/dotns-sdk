@@ -1,7 +1,8 @@
 import { getAddress, keccak256, stringToBytes, zeroAddress, type Address, type Hex } from "viem";
 import { type DotnsContext, read, write } from "../core/context";
-import { normaliseName } from "../core/naming";
-import { DOTNS_POP_CONTROLLER_ABI, POP_RULES_ABI } from "../utils/constants";
+import { computeDomainTokenId, normaliseName } from "../core/naming";
+import { runsProtocolAtLeast } from "../core/protocolVersion";
+import { DOTNS_POP_CONTROLLER_ABI, DOTNS_REGISTRAR_ABI, POP_RULES_ABI } from "../utils/constants";
 import { baseLabelOf, isPersonhoodLabel } from "../utils/validation";
 import { readChainNowSeconds } from "./register";
 
@@ -10,6 +11,8 @@ import { readChainNowSeconds } from "./register";
 // expires, or that its user leaves, stays in the queue until a call clears it from the front.
 // Clearing stops at the first active reservation and moves PopRules' reservation of the name
 // to that user, so the name opens to public registration only when clearing empties the queue.
+// From dotNS 2.0.0, a name registered while it had a queue (through a grant, or after the
+// PopRules slot lapsed) can no longer be claimed, so clearing ends its whole queue instead.
 export type ReservationQueueState = {
   // The personhood name the queue belongs to.
   label: string;
@@ -29,7 +32,22 @@ export type ReservationQueueState = {
   clearable: boolean;
   // Whether clearing would empty the queue and release the name: no entry in it is active.
   releasable: boolean;
+  // Whether clearing would end the whole queue, active reservations included, because the
+  // name is already registered (from dotNS 2.0.0).
+  endsOnClear: boolean;
 };
+
+// The first release whose controller ends the queue of a name registered while queued.
+const QUEUE_ENDS_ON_REGISTERED_NAME_FROM = "2.0.0";
+
+// Whether clearing a queue that still holds an active reservation ends it: the controller
+// does so from QUEUE_ENDS_ON_REGISTERED_NAME_FROM when the name is already registered.
+async function clearingEndsQueue(ctx: DotnsContext, label: string): Promise<boolean> {
+  if (!(await runsProtocolAtLeast(ctx, QUEUE_ENDS_ON_REGISTERED_NAME_FROM))) return false;
+  return read<boolean>(ctx, ctx.contracts.DOTNS_REGISTRAR, DOTNS_REGISTRAR_ABI, "exists", [
+    await computeDomainTokenId(ctx, label),
+  ]);
+}
 
 export type ExpireReservationResult = {
   label: string;
@@ -100,6 +118,9 @@ async function readQueue(ctx: DotnsContext, label: string): Promise<ReservationQ
     owner !== zeroAddress && joinedAt + duration >= BigInt(now);
   const firstActive = queued.findIndex(isActive);
   const frontActive = firstActive === 0;
+  const clearable = entries > 0n && !frontActive;
+  const releasable = entries > 0n && firstActive === -1;
+  const endsOnClear = clearable && !releasable && (await clearingEndsQueue(ctx, label));
   return {
     label,
     head,
@@ -108,8 +129,9 @@ async function readQueue(ctx: DotnsContext, label: string): Promise<ReservationQ
     frontActive,
     nextHolder: firstActive === -1 ? null : getAddress(queued[firstActive]![0]),
     blocked,
-    clearable: entries > 0n && !frontActive,
-    releasable: entries > 0n && firstActive === -1,
+    clearable,
+    releasable,
+    endsOnClear,
   };
 }
 
@@ -123,8 +145,9 @@ export async function getReservationQueue(
 
 // Clears every expired or emptied reservation from the front of the queue of `name`, up to
 // the first active one, through the controller's permissionless `expireReservation`. When
-// that one exists, PopRules' reservation of the name moves to its user; when none does, the
-// queue empties and the name is released. When the queue is empty or its front is active
+// that one exists, PopRules' reservation of the name moves to its user, or the whole queue
+// ends when the name is already registered (from dotNS 2.0.0); when none does, the queue
+// empties and the name is released. When the queue is empty or its front is active
 // there is nothing to clear, so nothing is sent.
 export async function expireReservation(
   ctx: DotnsContext,
@@ -144,7 +167,7 @@ export async function expireReservation(
     "Clearing expired reservations on",
   );
   const queue = await readQueue(ctx, label);
-  // Counted from entries, since the tail never moves in a clear. Up to v1.0.0 the controller
+  // Counted from entries, since the tail never moves in a clear. On v1.0.0 the controller
   // deletes the queue's meta once it empties, so the head reads 0 again afterwards.
   return { label, cleared: before.entries - queue.entries, txHash, queue };
 }
@@ -154,6 +177,9 @@ export function describeClearing(queue: ReservationQueueState): string | null {
   if (!queue.clearable) return null;
   if (queue.releasable) {
     return `No reservation in its queue is active: "dotns pop expire ${queue.label}" empties the queue and releases the name.`;
+  }
+  if (queue.endsOnClear) {
+    return `The name is already registered, so clearing the front with "dotns pop expire ${queue.label}" ends the whole queue, ${queue.nextHolder}'s active reservation included.`;
   }
   const reopens = queue.blocked ? "" : ", closing the name to registration again";
   return `Clearing the front with "dotns pop expire ${queue.label}" moves the reservation to ${queue.nextHolder}, and PopRules reserves the name for them${reopens}.`;

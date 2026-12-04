@@ -16,7 +16,11 @@ import {
   isRevertFlag,
   EMPTY_DATA_REVERT_HINT,
 } from "../../../src/utils/contractInteractions";
-import { POP_RULES_ABI } from "../../../src/utils/constants";
+import {
+  DOTNS_REGISTRAR_ABI,
+  DOTNS_REGISTRAR_CONTROLLER_ABI,
+  POP_RULES_ABI,
+} from "../../../src/utils/constants";
 
 function tldNodeOf(tldLabel: string): Hex {
   const root = ("0x" + "00".repeat(32)) as Hex;
@@ -103,6 +107,38 @@ describe("buildRevertError", () => {
     });
 
     expect(buildRevertError(data, POP_RULES_ABI).message).toContain("OwnableUnauthorizedAccount");
+  });
+
+  test("an error the v2.0.0 contracts added decodes", () => {
+    const data = encodeErrorResult({
+      abi: DOTNS_REGISTRAR_CONTROLLER_ABI,
+      errorName: "NameGranted",
+      args: ["alice"],
+    });
+    expect(buildRevertError(data, DOTNS_REGISTRAR_CONTROLLER_ABI).message).toBe(
+      "Contract reverted: NameGranted(alice)",
+    );
+  });
+
+  test("an error only 1.x contracts raise still decodes", () => {
+    const data = encodeErrorResult({
+      abi: [
+        {
+          type: "error",
+          name: "TransferFeeRequired",
+          inputs: [
+            { name: "tokenId", type: "uint256" },
+            { name: "to", type: "address" },
+            { name: "requiredFee", type: "uint256" },
+          ],
+        },
+      ],
+      errorName: "TransferFeeRequired",
+      args: [1n, "0x000000000000000000000000000000000000dEaD", 5n],
+    });
+    expect(buildRevertError(data, DOTNS_REGISTRAR_ABI).message).toBe(
+      "Contract reverted: TransferFeeRequired(1, 0x000000000000000000000000000000000000dEaD, 5)",
+    );
   });
 
   test("unknown selector falls back to raw hex", () => {

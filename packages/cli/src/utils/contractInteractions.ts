@@ -46,20 +46,42 @@ export class ContractRevertError extends Error {
   }
 }
 
+// Errors that dotNS 1.x contracts raise and the bundled ABIs no longer carry, since
+// they were removed in 2.0.0. Kept so reverts from networks on a 1.x release still decode.
+const PRE_V2_ERRORS_ABI = [
+  { type: "error", name: "InsufficientValue", inputs: [] },
+  { type: "error", name: "InvalidBaseLabel", inputs: [] },
+  { type: "error", name: "InvalidLiteLabel", inputs: [] },
+  {
+    type: "error",
+    name: "TransferFeeRequired",
+    inputs: [
+      { name: "tokenId", type: "uint256" },
+      { name: "to", type: "address" },
+      { name: "requiredFee", type: "uint256" },
+    ],
+  },
+] as const satisfies Abi;
+
+// The error name and arguments `data` encodes under `abi`, or null for an unknown selector.
+function describeRevert(data: Hex, abi: Abi): string | null {
+  try {
+    const decoded = decodeErrorResult({ abi, data });
+    return decoded.args
+      ? `${decoded.errorName}(${decoded.args.map(String).join(", ")})`
+      : decoded.errorName;
+  } catch {
+    return null;
+  }
+}
+
 export function buildRevertError(data: Hex, abi: Abi): Error {
   if (data === "0x") {
     return new Error(`Contract reverted with empty data. ${EMPTY_DATA_REVERT_HINT}`);
   }
 
-  let revertReason: string = data;
-  try {
-    const decoded = decodeErrorResult({ abi, data });
-    revertReason = decoded.args
-      ? `${decoded.errorName}(${decoded.args.map(String).join(", ")})`
-      : decoded.errorName;
-  } catch {
-    // Unknown error selector: fall back to raw hex
-  }
+  // An unknown selector falls back to raw hex.
+  const revertReason = describeRevert(data, abi) ?? describeRevert(data, PRE_V2_ERRORS_ABI) ?? data;
   return new ContractRevertError(revertReason);
 }
 

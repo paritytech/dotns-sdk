@@ -37,9 +37,16 @@ let hasToken = true;
 let soulbound: boolean | Error = false;
 let position: Position = EMPTY_POSITION;
 let available = true;
-const writes: { functionName: string; args: unknown[] }[] = [];
+let protocolVersion = "1.1.0";
+let transferFee = 0n;
+let whitelist: Address = "0x00000000000000000000000000000000000000ab";
+let grantee: Address = zeroAddress;
+const reads: string[] = [];
+const writes: { functionName: string; args: unknown[]; value?: bigint }[] = [];
 
 function fakeRead(_ctx: unknown, _address: string, _abi: unknown, functionName: string): unknown {
+  reads.push(functionName);
+  if (functionName === "protocolVersion") return protocolVersion;
   if (functionName === "protocolRegistry") return "0x00000000000000000000000000000000000000ff";
   if (functionName === "tldNode") return TLD_NODE;
   if (functionName === "tld") return ".paseo";
@@ -52,19 +59,21 @@ function fakeRead(_ctx: unknown, _address: string, _abi: unknown, functionName: 
   if (functionName === "getReleasePosition") return position;
   if (functionName === "available") return available;
   if (functionName === "ownerOf") return owner;
-  if (functionName === "quoteTransferFee") return 0n;
+  if (functionName === "quoteTransferFee") return transferFee;
+  if (functionName === "get") return whitelist;
+  if (functionName === "granteeOf") return grantee;
   throw new Error(`unexpected read: ${functionName}`);
 }
 
 function fakeWrite(
   _ctx: unknown,
   _address: string,
-  _value: bigint,
+  value: bigint,
   _abi: unknown,
   functionName: string,
   args: unknown[],
 ): string {
-  writes.push({ functionName, args });
+  writes.push({ functionName, args, value });
   return `0xtx-${functionName}`;
 }
 
@@ -85,8 +94,9 @@ mock.module("../../../src/core/context", () => ({
 
 const { clearTldInfoCache } = await import("../../../src/core/naming");
 const { releaseName } = await import("../../../src/commands/escrow");
-const { transferName } = await import("../../../src/cli/transfer");
-const { ensureDomainNotRegistered } = await import("../../../src/commands/register");
+const { quoteTransferFee, transferName } = await import("../../../src/cli/transfer");
+const { ensureDomainNotRegistered, ensureNotGranted, NameGrantedError, registerName } =
+  await import("../../../src/commands/register");
 
 const ctx = {
   clientWrapper: { resolveOwnEvmAddress: async () => HOLDER },
@@ -113,6 +123,11 @@ beforeEach(() => {
   soulbound = false;
   position = EMPTY_POSITION;
   available = true;
+  protocolVersion = "1.1.0";
+  transferFee = 0n;
+  whitelist = "0x00000000000000000000000000000000000000ab";
+  grantee = zeroAddress;
+  reads.length = 0;
   writes.length = 0;
   batches.length = 0;
   clearTldInfoCache();
@@ -206,6 +221,34 @@ describe("transferName refuses before the write", () => {
     expect(result.name).toBe("alice.paseo");
     expect(writes.map((w) => w.functionName)).toEqual(["transferFrom"]);
   });
+
+  test("before v2.0.0, pays the quoted transfer fee", async () => {
+    transferFee = 20_000_000_000_000_000n;
+    const result = await transferName(ctx, "alice", STRANGER);
+    expect(result.feeWei).toBe(transferFee);
+    expect(writes[0]?.value).toBe(200_000_000n);
+  });
+
+  test("from v2.0.0, quotes no fee for a transferable name", async () => {
+    protocolVersion = "2.0.0";
+    expect(await quoteTransferFee(ctx, "alice", STRANGER)).toBe(0n);
+  });
+
+  test("from v2.0.0, refuses to quote a soulbound name or the zero address", async () => {
+    protocolVersion = "2.0.0";
+    await expect(quoteTransferFee(ctx, "alice", zeroAddress)).rejects.toThrow("zero address");
+    soulbound = true;
+    await expect(quoteTransferFee(ctx, "alice", STRANGER)).rejects.toThrow();
+  });
+
+  test("from v2.0.0, transfers without a fee or a fee quote", async () => {
+    protocolVersion = "2.0.0";
+    transferFee = 20_000_000_000_000_000n;
+    const result = await transferName(ctx, "alice", STRANGER);
+    expect(result.feeWei).toBe(0n);
+    expect(writes[0]?.value).toBe(0n);
+    expect(reads).not.toContain("quoteTransferFee");
+  });
 });
 
 describe("ensureDomainNotRegistered", () => {
@@ -231,5 +274,57 @@ describe("ensureDomainNotRegistered", () => {
     await expect(ensureDomainNotRegistered(ctx, "alice")).rejects.toThrow(
       "alice.paseo is already registered.",
     );
+  });
+});
+
+describe("ensureNotGranted", () => {
+  test("from v2.0.0, sends the grantee to the governance path", async () => {
+    protocolVersion = "2.0.0";
+    grantee = HOLDER;
+    await expect(ensureNotGranted(ctx, "alice", HOLDER)).rejects.toThrow(
+      "dotns register domain --name alice --governance",
+    );
+  });
+
+  test("from v2.0.0, tells a payer registering for the grantee that only the grantee can", async () => {
+    protocolVersion = "2.0.0";
+    grantee = STRANGER;
+    const refusal = ensureNotGranted(ctx, "alice", STRANGER);
+    await expect(refusal).rejects.toBeInstanceOf(NameGrantedError);
+    await expect(refusal).rejects.toThrow("only that account can register it");
+    await expect(refusal).rejects.not.toThrow("--governance");
+  });
+
+  test("from v2.0.0, registerName refuses a granted name before committing", async () => {
+    protocolVersion = "2.0.0";
+    grantee = HOLDER;
+    await expect(registerName(ctx, "alice")).rejects.toBeInstanceOf(NameGrantedError);
+    expect(writes).toEqual([]);
+  });
+
+  test("from v2.0.0, refuses anyone else", async () => {
+    protocolVersion = "2.0.0";
+    grantee = HOLDER;
+    await expect(ensureNotGranted(ctx, "alice", STRANGER)).rejects.toThrow(
+      `alice.paseo is granted to ${HOLDER} and cannot be registered by anyone else.`,
+    );
+  });
+
+  test("from v2.0.0, passes a name without a live grant", async () => {
+    protocolVersion = "2.0.0";
+    await ensureNotGranted(ctx, "alice", STRANGER);
+  });
+
+  test("from v2.0.0, passes on a network without a whitelist", async () => {
+    protocolVersion = "2.0.0";
+    whitelist = zeroAddress;
+    await ensureNotGranted(ctx, "alice", STRANGER);
+    expect(reads).not.toContain("granteeOf");
+  });
+
+  test("before v2.0.0, leaves granted names to the paid path", async () => {
+    grantee = HOLDER;
+    await ensureNotGranted(ctx, "alice", STRANGER);
+    expect(reads).not.toContain("granteeOf");
   });
 });

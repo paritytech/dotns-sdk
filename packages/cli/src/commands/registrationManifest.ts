@@ -21,8 +21,10 @@ import { formatErrorMessage } from "../utils/formatting";
  * The commit (a hash) is already on-chain; to reveal we must re-supply the
  * original preimage, of which only `secret` is sensitive and unrecoverable. The
  * secret is therefore encrypted at rest with the caller's credential (reusing
- * the keystore's scrypt + AES-256-GCM); everything else is plaintext so the
- * cache can be listed and cleared without unlocking.
+ * the keystore's scrypt + AES-256-GCM). The other fields stay readable so the
+ * cache can be listed and cleared without unlocking, and a copy of the ones a
+ * resume acts on is sealed with the secret: a resume refuses a record whose
+ * readable fields no longer match that copy.
  */
 export type CommitmentRecord = {
   /** dotNS environment id the commit was submitted on (e.g. "paseo-v2"). */
@@ -39,15 +41,11 @@ export type CommitmentRecord = {
   governance: boolean;
   /**
    * Slippage ceiling (wei) sealed into the commitment, as a decimal string so the
-   * JSON stays lossless for values beyond Number.MAX_SAFE_INTEGER. Optional for
-   * backward compatibility with records written before pricing binding existed.
+   * JSON stays lossless for values beyond Number.MAX_SAFE_INTEGER.
    */
-  maxPrice?: string;
-  /**
-   * Cost-model version (uint256) sealed into the commitment, as a decimal string.
-   * Optional for the same backward-compatibility reason as {@link maxPrice}.
-   */
-  pricingVersion?: string;
+  maxPrice: string;
+  /** Cost-model version (uint256) sealed into the commitment, as a decimal string. */
+  pricingVersion: string;
   /** The commitment as submitted on-chain; its preimage binds every registration field, including maxPrice and pricingVersion. */
   commitmentHash: Hex;
   /** Transaction hash of the commit, if known. */
@@ -56,9 +54,42 @@ export type CommitmentRecord = {
   committedAtIso: string;
   /** Post-mint transfer destination to replay on resume, if any. */
   transferDestination?: string;
-  /** Encrypted { secret } payload (scrypt + AES-256-GCM). */
+  /** Encrypted { secret, sealed } payload (scrypt + AES-256-GCM); see {@link sealedFields}. */
   encryptedSecret: DotnsKeystore;
 };
+
+// A cached commitment that can no longer be revealed: its fields do not match their
+// sealed copy, or the cost-model version has rotated since it was committed.
+// Distinct from an unexpected failure (RPC, decrypt), so a batch resume can skip
+// exactly this case and surface everything else.
+export class UnrevealableCommitmentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnrevealableCommitmentError";
+  }
+}
+
+type SealedFields = Record<string, string | boolean | null>;
+
+// The encrypted payload: the reveal secret and the sealed copy of the record's fields.
+type SealedPayload = { secret?: Hex; sealed?: SealedFields };
+
+// The fields a resume acts on, in the form sealed next to the secret. Addresses and
+// hashes are compared case-insensitively, and a missing field seals as null.
+function sealedFields(record: Omit<CommitmentRecord, "encryptedSecret">): SealedFields {
+  return {
+    env: record.env,
+    caller: record.caller.toLowerCase(),
+    label: record.label,
+    owner: record.owner.toLowerCase(),
+    reserved: record.reserved,
+    governance: record.governance,
+    maxPrice: record.maxPrice ?? null,
+    pricingVersion: record.pricingVersion ?? null,
+    commitmentHash: record.commitmentHash.toLowerCase(),
+    transferDestination: record.transferDestination ?? null,
+  };
+}
 
 const MANIFEST_EXTENSION = ".json";
 
@@ -120,7 +151,7 @@ export function saveCommitmentRecord(params: {
   committedAtIso: string;
   credential: string;
 }): void {
-  const record: CommitmentRecord = {
+  const fields: Omit<CommitmentRecord, "encryptedSecret"> = {
     env: params.env,
     caller: params.caller,
     label: params.label,
@@ -133,7 +164,13 @@ export function saveCommitmentRecord(params: {
     commitTxHash: params.commitTxHash,
     committedAtIso: params.committedAtIso,
     transferDestination: params.transferDestination,
-    encryptedSecret: encryptKeystorePayload({ secret: params.secret }, params.credential),
+  };
+  const record: CommitmentRecord = {
+    ...fields,
+    encryptedSecret: encryptKeystorePayload(
+      { secret: params.secret, sealed: sealedFields(fields) },
+      params.credential,
+    ),
   };
 
   const dir = getManifestDirectory();
@@ -212,11 +249,31 @@ export function deleteCommitmentRecord(env: string, caller: Address, label: stri
   rmSync(recordPath(recordId(env, caller, label)), { force: true });
 }
 
-/** Decrypt and return the reveal secret for a stored commitment. */
+/**
+ * Decrypt and return the reveal secret for a stored commitment, after checking the
+ * record's readable fields against the copy sealed with it. Throws
+ * {@link UnrevealableCommitmentError} for a record without a sealed copy or one whose
+ * fields were changed since it was written.
+ */
 export function decryptCommitmentSecret(record: CommitmentRecord, credential: string): Hex {
-  const payload = decryptKeystorePayload(record.encryptedSecret, credential) as { secret?: Hex };
+  const payload = decryptKeystorePayload(record.encryptedSecret, credential) as SealedPayload;
   if (!payload?.secret) {
     throw new Error("Stored commitment is missing its secret or the credential is wrong.");
+  }
+  const discard = `Discard it with \`dotns register clear ${record.label} --discard\` and register again.`;
+  if (!payload.sealed) {
+    throw new UnrevealableCommitmentError(
+      `Cached commitment for ${record.label} has no sealed copy of its fields, so it will not ` +
+        `be revealed. ${discard}`,
+    );
+  }
+  const expected = sealedFields(record);
+  const changed = Object.keys(expected).filter((key) => payload.sealed?.[key] !== expected[key]);
+  if (changed.length > 0) {
+    throw new UnrevealableCommitmentError(
+      `Cached commitment for ${record.label} was changed after it was written ` +
+        `(${changed.join(", ")}), so it will not be revealed. ${discard}`,
+    );
   }
   return payload.secret;
 }

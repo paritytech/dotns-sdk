@@ -369,7 +369,9 @@ minimum commitment age the reveal completes the mint. If the reveal is interrupt
 (crash, network drop, closed terminal), the commitment is cached locally so it can be
 resumed. The reveal secret is encrypted at rest with your
 credential (keystore password, CLI/env mnemonic, or CLI/env key URI); the rest of the record is
-plaintext so it can be listed and cleared without unlocking.
+plaintext so it can be listed and cleared without unlocking. A copy of the fields a resume acts
+on (owner, price ceiling, transfer destination and the rest) is sealed with the secret, and
+`register retry` refuses a record whose plaintext fields no longer match it.
 
 Records live under `~/.dotns/registrations/` (override with `DOTNS_REGISTRATION_DIR`).
 
@@ -778,9 +780,13 @@ dotns primary status 5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY
 ### Escrow
 
 A name you register on the public path under your own key holds a refundable deposit
-in escrow, whatever its band. A name someone else paid for holds a zero-amount position,
-and names from a whitelist grant or the gateway path hold none. Release a name to start
+in escrow, whatever its band. A name someone else paid for holds the same deposit from
+dotNS 2.0.0, and a zero-amount position before. Names from a whitelist grant or the gateway
+path hold none. Release a name to start
 its cooldown, withdraw the deposit onto the pull-payment ledger, then claim your balance.
+
+From dotNS 2.0.0, releasing also clears the name's records and subnames (address,
+contenthash, text records and every subname under it), and redeeming does not restore them.
 
 A released name stays yours to redeem until its redeem window closes (one day at launch).
 Withdrawing the deposit gives up that right, and once the window closes anyone may
