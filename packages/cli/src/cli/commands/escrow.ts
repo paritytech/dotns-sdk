@@ -75,12 +75,12 @@ function parsePositiveBigInt(value: string, label: string): bigint {
 }
 
 // The warning `escrow release` prints when the escrow clears the name as it takes custody,
-// which it does from dotNS 2.0.0; null before that.
+// which it does from dotNS 2.0.1; null before that.
 export async function releaseClearingWarning(
   ctx: DotnsContext,
   name: string,
 ): Promise<string | null> {
-  if (!(await runsProtocolAtLeast(ctx, "2.0.0"))) return null;
+  if (!(await runsProtocolAtLeast(ctx, "2.0.1"))) return null;
   return `⚠  Releasing ${name} clears its records and subnames (address, contenthash, text records and every subname under it); redeeming does not restore them.`;
 }
 

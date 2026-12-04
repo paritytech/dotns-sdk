@@ -184,7 +184,7 @@ export async function ensureDomainNotRegistered(ctx: DotnsContext, name: string)
 }
 
 // The first release whose paid registration refuses a name under a live grant.
-const GRANTED_NAMES_RESERVED_FROM = "2.0.0";
+const GRANTED_NAMES_RESERVED_FROM = "2.0.1";
 
 // Refuses a paid registration of a name under a live grant, which `register()` rejects
 // with NameGranted for every caller from GRANTED_NAMES_RESERVED_FROM: a granted name is

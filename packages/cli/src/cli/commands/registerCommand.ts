@@ -48,7 +48,7 @@ export function attachRegisterCommand(root: Command) {
     .option("-g, --governance", "Use governance registration path", false)
     .option(
       "-o, --owner <address>",
-      "Register on behalf of another address (an EVM address, SS58 address, or domain name). Caller pays the price; owner receives the NFT. From dotNS 2.0.0 the price is the owner's refundable deposit; before, it goes to the protocol fee pot. Mutually exclusive with --transfer, --reverse, --governance.",
+      "Register on behalf of another address (an EVM address, SS58 address, or domain name). Caller pays the price; owner receives the NFT. From dotNS 2.0.1 the price is the owner's refundable deposit; before, it goes to the protocol fee pot. Mutually exclusive with --transfer, --reverse, --governance.",
     )
     .option("--transfer", "Transfer domain after registration", false)
     .option("--to <destination>", "Transfer destination (EVM address, SS58, or domain label)")

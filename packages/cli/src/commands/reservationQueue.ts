@@ -11,7 +11,7 @@ import { readChainNowSeconds } from "./register";
 // expires, or that its user leaves, stays in the queue until a call clears it from the front.
 // Clearing stops at the first active reservation and moves PopRules' reservation of the name
 // to that user, so the name opens to public registration only when clearing empties the queue.
-// From dotNS 2.0.0, a name registered while it had a queue (through a grant, or after the
+// From dotNS 2.0.1, a name registered while it had a queue (through a grant, or after the
 // PopRules slot lapsed) can no longer be claimed, so clearing ends its whole queue instead.
 export type ReservationQueueState = {
   // The personhood name the queue belongs to.
@@ -33,12 +33,12 @@ export type ReservationQueueState = {
   // Whether clearing would empty the queue and release the name: no entry in it is active.
   releasable: boolean;
   // Whether clearing would end the whole queue, active reservations included, because the
-  // name is already registered (from dotNS 2.0.0).
+  // name is already registered (from dotNS 2.0.1).
   endsOnClear: boolean;
 };
 
 // The first release whose controller ends the queue of a name registered while queued.
-const QUEUE_ENDS_ON_REGISTERED_NAME_FROM = "2.0.0";
+const QUEUE_ENDS_ON_REGISTERED_NAME_FROM = "2.0.1";
 
 // Whether clearing a queue that still holds an active reservation ends it: the controller
 // does so from QUEUE_ENDS_ON_REGISTERED_NAME_FROM when the name is already registered.
@@ -146,7 +146,7 @@ export async function getReservationQueue(
 // Clears every expired or emptied reservation from the front of the queue of `name`, up to
 // the first active one, through the controller's permissionless `expireReservation`. When
 // that one exists, PopRules' reservation of the name moves to its user, or the whole queue
-// ends when the name is already registered (from dotNS 2.0.0); when none does, the queue
+// ends when the name is already registered (from dotNS 2.0.1); when none does, the queue
 // empties and the name is released. When the queue is empty or its front is active
 // there is nothing to clear, so nothing is sent.
 export async function expireReservation(

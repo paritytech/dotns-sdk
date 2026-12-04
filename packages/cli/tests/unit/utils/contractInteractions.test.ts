@@ -109,7 +109,7 @@ describe("buildRevertError", () => {
     expect(buildRevertError(data, POP_RULES_ABI).message).toContain("OwnableUnauthorizedAccount");
   });
 
-  test("an error the v2.0.0 contracts added decodes", () => {
+  test("an error the v2.0.1 contracts added decodes", () => {
     const data = encodeErrorResult({
       abi: DOTNS_REGISTRAR_CONTROLLER_ABI,
       errorName: "NameGranted",

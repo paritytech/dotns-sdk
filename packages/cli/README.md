@@ -781,11 +781,11 @@ dotns primary status 5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY
 
 A name you register on the public path under your own key holds a refundable deposit
 in escrow, whatever its band. A name someone else paid for holds the same deposit from
-dotNS 2.0.0, and a zero-amount position before. Names from a whitelist grant or the gateway
+dotNS 2.0.1, and a zero-amount position before. Names from a whitelist grant or the gateway
 path hold none. Release a name to start
 its cooldown, withdraw the deposit onto the pull-payment ledger, then claim your balance.
 
-From dotNS 2.0.0, releasing also clears the name's records and subnames (address,
+From dotNS 2.0.1, releasing also clears the name's records and subnames (address,
 contenthash, text records and every subname under it), and redeeming does not restore them.
 
 A released name stays yours to redeem until its redeem window closes (one day at launch).

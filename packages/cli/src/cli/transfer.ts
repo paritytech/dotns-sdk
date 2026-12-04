@@ -66,7 +66,7 @@ export async function resolveTransferRecipient(
 }
 
 // The first release whose transfers carry no fee.
-const FEELESS_TRANSFERS_FROM = "2.0.0";
+const FEELESS_TRANSFERS_FROM = "2.0.1";
 
 // The registrar's transfer-fee quote on releases before FEELESS_TRANSFERS_FROM.
 const QUOTE_TRANSFER_FEE_ABI = [

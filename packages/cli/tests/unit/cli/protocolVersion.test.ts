@@ -29,7 +29,15 @@ describe("isSupportedProtocolVersion", () => {
   });
 
   test("only an exact match is supported", () => {
-    for (const declared of ["0.8.0", "1.0.1", "1.1.1", "2.0.1", "2.0.0-rc.1", "1.1.0+build.7"]) {
+    for (const declared of [
+      "0.8.0",
+      "1.0.1",
+      "1.1.1",
+      "2.0.0",
+      "2.0.2",
+      "2.0.1-rc.1",
+      "1.1.0+build.7",
+    ]) {
       expect(isSupportedProtocolVersion(declared)).toBe(false);
     }
   });
@@ -153,22 +161,22 @@ describe("checkProtocolVersion", () => {
 
 describe("runsProtocolAtLeast", () => {
   test("compares a supported release with the minimum", async () => {
-    expect(await runsProtocolAtLeast(contextDeclaring("2.0.0"), "2.0.0")).toBe(true);
-    expect(await runsProtocolAtLeast(contextDeclaring("1.1.0"), "2.0.0")).toBe(false);
-    expect(await runsProtocolAtLeast(contextDeclaring("2.0.0"), "1.1.0")).toBe(true);
+    expect(await runsProtocolAtLeast(contextDeclaring("2.0.1"), "2.0.1")).toBe(true);
+    expect(await runsProtocolAtLeast(contextDeclaring("1.1.0"), "2.0.1")).toBe(false);
+    expect(await runsProtocolAtLeast(contextDeclaring("2.0.1"), "1.1.0")).toBe(true);
     expect(await runsProtocolAtLeast(contextDeclaring("1.0.0"), "1.1.0")).toBe(false);
   });
 
   test("says that skipping the version check does not cover it", async () => {
     process.env[ENV.SKIP_VERSION_CHECK] = "1";
-    const error = await runsProtocolAtLeast(contextDeclaring("2.0.1"), "2.0.0").catch((e) => e);
+    const error = await runsProtocolAtLeast(contextDeclaring("2.0.2"), "2.0.1").catch((e) => e);
     expect(error).toBeInstanceOf(UnsupportedProtocolVersionError);
     expect(error.message).toContain("even when the version check is skipped");
   });
 
   test("refuses a network that declares no release or an unsupported one", async () => {
-    for (const declared of ["", "0.8.0", "2.0.0-rc.1", "3.0.0"]) {
-      await expect(runsProtocolAtLeast(contextDeclaring(declared), "2.0.0")).rejects.toBeInstanceOf(
+    for (const declared of ["", "0.8.0", "2.0.1-rc.1", "3.0.0"]) {
+      await expect(runsProtocolAtLeast(contextDeclaring(declared), "2.0.1")).rejects.toBeInstanceOf(
         UnsupportedProtocolVersionError,
       );
     }

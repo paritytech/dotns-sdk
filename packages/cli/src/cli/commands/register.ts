@@ -63,10 +63,10 @@ import type { DotnsContext } from "../../core/context";
 import { prepareReadOnlyContext } from "./lookup";
 import { resolveTransferRecipient, transferName } from "../transfer";
 
-// Where the price of a name registered for someone else goes: from dotNS 2.0.0 it is the
+// Where the price of a name registered for someone else goes: from dotNS 2.0.1 it is the
 // owner's refundable deposit, before that it goes to the protocol fee pot.
 export async function describeCrossPayment(ctx: DotnsContext): Promise<string> {
-  const paidInto = (await runsProtocolAtLeast(ctx, "2.0.0"))
+  const paidInto = (await runsProtocolAtLeast(ctx, "2.0.1"))
     ? "the owner's refundable deposit"
     : "the protocol fee pot";
   return `caller pays the price into ${paidInto}; owner receives the name`;

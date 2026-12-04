@@ -87,7 +87,7 @@ export async function checkProtocolVersion(ctx: DotnsContext): Promise<string> {
   return declared;
 }
 
-// Orders two dotted release numbers ("1.1.0" < "2.0.0"), part by part.
+// Orders two dotted release numbers ("1.1.0" < "2.0.1"), part by part.
 function compareVersions(a: string, b: string): number {
   const left = a.split(".").map(Number);
   const right = b.split(".").map(Number);

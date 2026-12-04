@@ -159,8 +159,8 @@ describe("getReservationQueue", () => {
     expect(describeClearing(state)).toContain("closing the name to registration again");
   });
 
-  test("from v2.0.0, clearing the queue of a registered name ends it", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, clearing the queue of a registered name ends it", async () => {
+    protocolVersion = "2.0.1";
     registered = true;
     queue = [
       [ALICE, EXPIRED],
@@ -172,8 +172,8 @@ describe("getReservationQueue", () => {
     expect(describeClearing(state)).not.toContain("moves the reservation");
   });
 
-  test("from v2.0.0, clearing the queue of an unregistered name still moves the reservation", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, clearing the queue of an unregistered name still moves the reservation", async () => {
+    protocolVersion = "2.0.1";
     queue = [
       [ALICE, EXPIRED],
       [BOB, ACTIVE],
@@ -183,7 +183,7 @@ describe("getReservationQueue", () => {
     expect(describeClearing(state)).toContain(`moves the reservation to ${BOB}`);
   });
 
-  test("before v2.0.0, clearing the queue of a registered name moves the reservation", async () => {
+  test("before v2.0.1, clearing the queue of a registered name moves the reservation", async () => {
     registered = true;
     queue = [
       [ALICE, EXPIRED],

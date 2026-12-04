@@ -47,7 +47,7 @@ export class ContractRevertError extends Error {
 }
 
 // Errors that dotNS 1.x contracts raise and the bundled ABIs no longer carry, since
-// they were removed in 2.0.0. Kept so reverts from networks on a 1.x release still decode.
+// they were removed in 2.0.1. Kept so reverts from networks on a 1.x release still decode.
 const PRE_V2_ERRORS_ABI = [
   { type: "error", name: "InsufficientValue", inputs: [] },
   { type: "error", name: "InvalidBaseLabel", inputs: [] },

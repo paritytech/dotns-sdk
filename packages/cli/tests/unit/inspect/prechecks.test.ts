@@ -222,27 +222,27 @@ describe("transferName refuses before the write", () => {
     expect(writes.map((w) => w.functionName)).toEqual(["transferFrom"]);
   });
 
-  test("before v2.0.0, pays the quoted transfer fee", async () => {
+  test("before v2.0.1, pays the quoted transfer fee", async () => {
     transferFee = 20_000_000_000_000_000n;
     const result = await transferName(ctx, "alice", STRANGER);
     expect(result.feeWei).toBe(transferFee);
     expect(writes[0]?.value).toBe(200_000_000n);
   });
 
-  test("from v2.0.0, quotes no fee for a transferable name", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, quotes no fee for a transferable name", async () => {
+    protocolVersion = "2.0.1";
     expect(await quoteTransferFee(ctx, "alice", STRANGER)).toBe(0n);
   });
 
-  test("from v2.0.0, refuses to quote a soulbound name or the zero address", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, refuses to quote a soulbound name or the zero address", async () => {
+    protocolVersion = "2.0.1";
     await expect(quoteTransferFee(ctx, "alice", zeroAddress)).rejects.toThrow("zero address");
     soulbound = true;
     await expect(quoteTransferFee(ctx, "alice", STRANGER)).rejects.toThrow();
   });
 
-  test("from v2.0.0, transfers without a fee or a fee quote", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, transfers without a fee or a fee quote", async () => {
+    protocolVersion = "2.0.1";
     transferFee = 20_000_000_000_000_000n;
     const result = await transferName(ctx, "alice", STRANGER);
     expect(result.feeWei).toBe(0n);
@@ -278,16 +278,16 @@ describe("ensureDomainNotRegistered", () => {
 });
 
 describe("ensureNotGranted", () => {
-  test("from v2.0.0, sends the grantee to the governance path", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, sends the grantee to the governance path", async () => {
+    protocolVersion = "2.0.1";
     grantee = HOLDER;
     await expect(ensureNotGranted(ctx, "alice", HOLDER)).rejects.toThrow(
       "dotns register domain --name alice --governance",
     );
   });
 
-  test("from v2.0.0, tells a payer registering for the grantee that only the grantee can", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, tells a payer registering for the grantee that only the grantee can", async () => {
+    protocolVersion = "2.0.1";
     grantee = STRANGER;
     const refusal = ensureNotGranted(ctx, "alice", STRANGER);
     await expect(refusal).rejects.toBeInstanceOf(NameGrantedError);
@@ -295,34 +295,34 @@ describe("ensureNotGranted", () => {
     await expect(refusal).rejects.not.toThrow("--governance");
   });
 
-  test("from v2.0.0, registerName refuses a granted name before committing", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, registerName refuses a granted name before committing", async () => {
+    protocolVersion = "2.0.1";
     grantee = HOLDER;
     await expect(registerName(ctx, "alice")).rejects.toBeInstanceOf(NameGrantedError);
     expect(writes).toEqual([]);
   });
 
-  test("from v2.0.0, refuses anyone else", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, refuses anyone else", async () => {
+    protocolVersion = "2.0.1";
     grantee = HOLDER;
     await expect(ensureNotGranted(ctx, "alice", STRANGER)).rejects.toThrow(
       `alice.paseo is granted to ${HOLDER} and cannot be registered by anyone else.`,
     );
   });
 
-  test("from v2.0.0, passes a name without a live grant", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, passes a name without a live grant", async () => {
+    protocolVersion = "2.0.1";
     await ensureNotGranted(ctx, "alice", STRANGER);
   });
 
-  test("from v2.0.0, passes on a network without a whitelist", async () => {
-    protocolVersion = "2.0.0";
+  test("from v2.0.1, passes on a network without a whitelist", async () => {
+    protocolVersion = "2.0.1";
     whitelist = zeroAddress;
     await ensureNotGranted(ctx, "alice", STRANGER);
     expect(reads).not.toContain("granteeOf");
   });
 
-  test("before v2.0.0, leaves granted names to the paid path", async () => {
+  test("before v2.0.1, leaves granted names to the paid path", async () => {
     grantee = HOLDER;
     await ensureNotGranted(ctx, "alice", STRANGER);
     expect(reads).not.toContain("granteeOf");

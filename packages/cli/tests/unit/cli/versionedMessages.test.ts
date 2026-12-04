@@ -29,15 +29,15 @@ afterEach(() => {
 });
 
 describe("describeCrossPayment", () => {
-  test("before v2.0.0, the price goes to the protocol fee pot", async () => {
+  test("before v2.0.1, the price goes to the protocol fee pot", async () => {
     declared = "1.1.0";
     expect(await describeCrossPayment(ctx)).toBe(
       "caller pays the price into the protocol fee pot; owner receives the name",
     );
   });
 
-  test("from v2.0.0, the price is the owner's refundable deposit", async () => {
-    declared = "2.0.0";
+  test("from v2.0.1, the price is the owner's refundable deposit", async () => {
+    declared = "2.0.1";
     expect(await describeCrossPayment(ctx)).toBe(
       "caller pays the price into the owner's refundable deposit; owner receives the name",
     );
@@ -45,13 +45,13 @@ describe("describeCrossPayment", () => {
 });
 
 describe("releaseClearingWarning", () => {
-  test("before v2.0.0, release leaves the records in place", async () => {
+  test("before v2.0.1, release leaves the records in place", async () => {
     declared = "1.1.0";
     expect(await releaseClearingWarning(ctx, "alice")).toBeNull();
   });
 
-  test("from v2.0.0, release warns that records and subnames are cleared", async () => {
-    declared = "2.0.0";
+  test("from v2.0.1, release warns that records and subnames are cleared", async () => {
+    declared = "2.0.1";
     const warning = await releaseClearingWarning(ctx, "alice");
     expect(warning).toContain("Releasing alice clears its records and subnames");
     expect(warning).toContain("redeeming does not restore them");
