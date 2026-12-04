@@ -63,6 +63,15 @@ import type { DotnsContext } from "../../core/context";
 import { prepareReadOnlyContext } from "./lookup";
 import { resolveTransferRecipient, transferName } from "../transfer";
 
+// Where the price of a name registered for someone else goes: from dotNS 2.0.0 it is the
+// owner's refundable deposit, before that it goes to the protocol fee pot.
+export async function describeCrossPayment(ctx: DotnsContext): Promise<string> {
+  const paidInto = (await runsProtocolAtLeast(ctx, "2.0.0"))
+    ? "the owner's refundable deposit"
+    : "the protocol fee pot";
+  return `caller pays the price into ${paidInto}; owner receives the name`;
+}
+
 type PersistContext = {
   env: string;
   caller: Address;
@@ -278,12 +287,8 @@ export async function executeRegistration(
   console.log(chalk.gray("  Caller:    ") + chalk.white(evmAddress));
   console.log(chalk.gray("  Owner:     ") + chalk.white(ownerEvmAddress));
   if (crossPayer) {
-    const paidInto = (await runsProtocolAtLeast(session.ctx, "2.0.0"))
-      ? "the owner's refundable deposit"
-      : "the protocol fee pot";
     console.log(
-      chalk.gray("  Note:      ") +
-        chalk.yellow(`caller pays the price into ${paidInto}; owner receives the name`),
+      chalk.gray("  Note:      ") + chalk.yellow(await describeCrossPayment(session.ctx)),
     );
   }
   console.log(

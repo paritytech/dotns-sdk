@@ -159,6 +159,13 @@ describe("runsProtocolAtLeast", () => {
     expect(await runsProtocolAtLeast(contextDeclaring("1.0.0"), "1.1.0")).toBe(false);
   });
 
+  test("says that skipping the version check does not cover it", async () => {
+    process.env[ENV.SKIP_VERSION_CHECK] = "1";
+    const error = await runsProtocolAtLeast(contextDeclaring("2.0.1"), "2.0.0").catch((e) => e);
+    expect(error).toBeInstanceOf(UnsupportedProtocolVersionError);
+    expect(error.message).toContain("even when the version check is skipped");
+  });
+
   test("refuses a network that declares no release or an unsupported one", async () => {
     for (const declared of ["", "0.8.0", "2.0.0-rc.1", "3.0.0"]) {
       await expect(runsProtocolAtLeast(contextDeclaring(declared), "2.0.0")).rejects.toBeInstanceOf(

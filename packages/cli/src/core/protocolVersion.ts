@@ -100,9 +100,16 @@ function compareVersions(a: string, b: string): number {
 
 // Whether the network runs protocol `minimum` or a later release, for behaviour that
 // differs between the supported releases. Throws UnsupportedProtocolVersionError when the
-// network declares none, or a release outside SUPPORTED_PROTOCOL_VERSIONS.
+// network declares none, or a release outside SUPPORTED_PROTOCOL_VERSIONS: the operation
+// cannot pick its behaviour there, so skipping the version check does not help.
 export async function runsProtocolAtLeast(ctx: DotnsContext, minimum: string): Promise<boolean> {
   const declared = await readProtocolVersion(ctx);
-  if (!isSupportedProtocolVersion(declared)) throw new UnsupportedProtocolVersionError(declared);
+  if (!isSupportedProtocolVersion(declared)) {
+    const error = new UnsupportedProtocolVersionError(declared);
+    error.message +=
+      " This operation behaves differently on each supported release, so it cannot run on " +
+      "this network even when the version check is skipped.";
+    throw error;
+  }
   return compareVersions(declared, minimum) >= 0;
 }

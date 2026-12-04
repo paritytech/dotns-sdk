@@ -74,6 +74,24 @@ type SealedFields = Record<string, string | boolean | null>;
 // The encrypted payload: the reveal secret and the sealed copy of the record's fields.
 type SealedPayload = { secret?: Hex; sealed?: SealedFields };
 
+// Whether every field sealedFields reads has the type a written record gives it, so a
+// hand-edited or truncated file is refused before it is compared.
+function hasSealableShape(record: CommitmentRecord): boolean {
+  const optionalString = (value: unknown) => value === undefined || typeof value === "string";
+  return (
+    typeof record.env === "string" &&
+    typeof record.caller === "string" &&
+    typeof record.label === "string" &&
+    typeof record.owner === "string" &&
+    typeof record.reserved === "boolean" &&
+    typeof record.governance === "boolean" &&
+    typeof record.maxPrice === "string" &&
+    typeof record.pricingVersion === "string" &&
+    typeof record.commitmentHash === "string" &&
+    optionalString(record.transferDestination)
+  );
+}
+
 // The fields a resume acts on, in the form sealed next to the secret. Addresses and
 // hashes are compared case-insensitively, and a missing field seals as null.
 function sealedFields(record: Omit<CommitmentRecord, "encryptedSecret">): SealedFields {
@@ -261,6 +279,11 @@ export function decryptCommitmentSecret(record: CommitmentRecord, credential: st
     throw new Error("Stored commitment is missing its secret or the credential is wrong.");
   }
   const discard = `Discard it with \`dotns register clear ${record.label} --discard\` and register again.`;
+  if (!hasSealableShape(record)) {
+    throw new UnrevealableCommitmentError(
+      `Cached commitment for ${record.label} is malformed, so it will not be revealed. ${discard}`,
+    );
+  }
   if (!payload.sealed) {
     throw new UnrevealableCommitmentError(
       `Cached commitment for ${record.label} has no sealed copy of its fields, so it will not ` +

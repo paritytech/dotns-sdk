@@ -129,6 +129,18 @@ describe("registration manifest persistence", () => {
     expect(() => decryptCommitmentSecret(withoutTransfer, PASSWORD)).toThrow("transferDestination");
   });
 
+  test("refuses a record with a missing or mistyped field as unrevealable", () => {
+    save("coolname", "2026-06-02T12:00:00.000Z");
+    const record = findCommitmentRecord(ENV, CALLER, "coolname")!;
+    for (const edit of [{ owner: undefined }, { commitmentHash: 42 }, { reserved: "yes" }]) {
+      const malformed = { ...record, ...edit } as unknown as typeof record;
+      expect(() => decryptCommitmentSecret(malformed, PASSWORD)).toThrow(
+        UnrevealableCommitmentError,
+      );
+      expect(() => decryptCommitmentSecret(malformed, PASSWORD)).toThrow("is malformed");
+    }
+  });
+
   test("accepts a record whose addresses differ from the sealed copy only in case", () => {
     save("coolname", "2026-06-02T12:00:00.000Z");
     const record = findCommitmentRecord(ENV, CALLER, "coolname")!;
