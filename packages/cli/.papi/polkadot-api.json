@@ -18,7 +18,7 @@
       "wsUrl": "wss://polkadot-asset-hub-rpc.polkadot.io",
       "metadata": ".papi/metadata/polkadotAssetHub.scale",
       "genesis": "0x68d56f15f85d3136970ec16946040bc1752654e906147f7e43e9d539d7c3de2f",
-      "codeHash": "0x0650668230cfa2959b745688f178cd9c85926f16477e8620e2b621ec286644f3"
+      "codeHash": "0x5b3096591215e8965fcd3a1b20ebe4d982443dcc6262021bd597cdd84d4bd136"
     }
   }
 }

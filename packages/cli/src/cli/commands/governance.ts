@@ -257,7 +257,9 @@ async function runPropose(name: string, options: ProposeOptions, command: Comman
     );
     if (proposal.whitelisted === false) {
       warnings.push(
-        `The Fellowship has not whitelisted call ${proposal.whitelistCallHash}. Without that the referendum can pass and still fail at enactment.`,
+        proposal.deferredUntilWhitelisted
+          ? `The Fellowship has not whitelisted call ${proposal.whitelistCallHash}. If the referendum enacts first, the grant waits: once the Fellowship whitelists the call, any account can dispatch it with Whitelist.dispatch_whitelisted_call_with_preimage until the deferral expires.`
+          : `The Fellowship has not whitelisted call ${proposal.whitelistCallHash}. Without that the referendum can pass and still fail at enactment.`,
       );
     }
     const costs = await maybeQuiet(jsonOutput, () =>

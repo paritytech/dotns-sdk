@@ -111,6 +111,8 @@ export type GrantProposal = {
   preimageLength: number;
   whitelistCallHash?: Hex;
   whitelisted?: boolean;
+  /** True when the runtime parks a call enacted before the Fellowship whitelists it. */
+  deferredUntilWhitelisted?: boolean;
 };
 
 export type ProposalCosts = {
@@ -312,6 +314,11 @@ function reviveCall(ctx: DotnsContext, whitelist: Address, calldata: Hex, weight
   });
 }
 
+function isDispatchDeferredEvent(event: unknown): boolean {
+  const e = event as { type?: string; value?: { type?: string } };
+  return e?.type === "Whitelist" && e.value?.type === "DispatchDeferred";
+}
+
 function isNotWhitelistedError(rawError: unknown): boolean {
   const error = rawError as ModuleError;
   return (
@@ -341,6 +348,7 @@ export async function buildGrantProposal(
   let proposal: ProposalCall = grantCall;
   let whitelistCallHash: Hex | undefined;
   let whitelisted: boolean | undefined;
+  let deferredUntilWhitelisted: boolean | undefined;
   if (params.track === "whitelisted-caller") {
     const innerBytes = (await grantCall.getEncodedData()).asBytes();
     whitelistCallHash = blake2AsHex(innerBytes, 256) as Hex;
@@ -349,7 +357,10 @@ export async function buildGrantProposal(
     });
     const viaWhitelist = await dryRun(ctx, proposalOrigin(params.track), proposal.decodedCall);
     if (viaWhitelist.ok) {
-      whitelisted = true;
+      // A runtime with deferred dispatch accepts a call the Fellowship has not whitelisted yet
+      // and parks it, so only a run without that deferral means the call is whitelisted.
+      deferredUntilWhitelisted = viaWhitelist.events.some(isDispatchDeferredEvent);
+      whitelisted = !deferredUntilWhitelisted;
     } else if (isNotWhitelistedError(viaWhitelist.rawError)) {
       whitelisted = false;
     } else {
@@ -371,6 +382,7 @@ export async function buildGrantProposal(
     preimageLength: proposalBytes.length,
     whitelistCallHash,
     whitelisted,
+    deferredUntilWhitelisted,
   };
 }
 
