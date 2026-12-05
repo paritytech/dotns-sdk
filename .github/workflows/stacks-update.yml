@@ -29,12 +29,8 @@ jobs:
           bun-version: "1.2.19"
           no-cache: true
 
-      # `prepare` runs `papi generate`, which writes the descriptors into `dependencies`
-      # (the CLI keeps them in `devDependencies`); the restore keeps that edit out of the PR.
       - name: Install dependencies
-        run: |
-          bun install --frozen-lockfile
-          git checkout -- packages/cli/package.json
+        run: bun install --frozen-lockfile
 
       - name: Read the values the CLI uses before the update
         working-directory: packages/cli
