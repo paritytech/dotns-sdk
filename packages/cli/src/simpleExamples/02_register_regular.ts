@@ -5,6 +5,7 @@ import { validateDomainLabel } from "../utils/validation";
 import {
   classifyDomainName,
   ensureDomainNotRegistered,
+  ensureNotGranted,
   generateCommitment,
   submitCommitment,
   waitForMinimumCommitmentAge,
@@ -24,6 +25,7 @@ async function main() {
 
   await classifyDomainName(ctx, label);
   await ensureDomainNotRegistered(ctx, label);
+  await ensureNotGranted(ctx, label, evmAddress);
 
   const { commitment, registration } = await generateCommitment(ctx, label, { includeReverse });
 

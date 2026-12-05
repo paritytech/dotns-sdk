@@ -46,6 +46,13 @@ test("register domain help shows options", async () => {
   expect(result.combinedOutput).toContain("DOTNS_COMMITMENT_BUFFER");
 });
 
+test("register domain without --name fails before signing anything", async () => {
+  const result = await runDotnsCli(["register", "domain", "--key-uri", ALICE_KEY_URI]);
+  expect(result.exitCode).not.toBe(0);
+  expect(result.combinedOutput).toContain("--name");
+  expect(result.combinedOutput).not.toContain("Label:");
+});
+
 test("register subname help shows options", async () => {
   const result = await runDotnsCli(["register", "subname", "--help"]);
   expect(result.exitCode).toBe(HARNESS_HELP_SUCCESS_EXIT_CODE);

@@ -84,6 +84,32 @@
   },
   {
     "type": "function",
+    "name": "evictReservation",
+    "inputs": [
+      {
+        "name": "user",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "evictReservations",
+    "inputs": [
+      {
+        "name": "label",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "expireReservation",
     "inputs": [
       {
@@ -99,11 +125,6 @@
     "type": "function",
     "name": "initialize",
     "inputs": [
-      {
-        "name": "initialOwner",
-        "type": "address",
-        "internalType": "address"
-      },
       {
         "name": "registry",
         "type": "address",
@@ -286,7 +307,7 @@
     "inputs": [],
     "outputs": [
       {
-        "name": "",
+        "name": "owner_",
         "type": "address",
         "internalType": "address"
       }
@@ -431,61 +452,7 @@
   },
   {
     "type": "function",
-    "name": "registerBaseName",
-    "inputs": [
-      {
-        "name": "params",
-        "type": "tuple",
-        "internalType": "struct IDotnsPopController.PersonhoodNameIssuance",
-        "components": [
-          {
-            "name": "label",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "user",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "link",
-            "type": "tuple",
-            "internalType": "struct IDotnsPopController.Link",
-            "components": [
-              {
-                "name": "kind",
-                "type": "uint8",
-                "internalType": "enum IDotnsPopController.LinkKind"
-              },
-              {
-                "name": "deviceLabel",
-                "type": "string",
-                "internalType": "string"
-              },
-              {
-                "name": "chatKey",
-                "type": "bytes",
-                "internalType": "bytes"
-              }
-            ]
-          }
-        ]
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "relinquishReservation",
-    "inputs": [],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "renounceOwnership",
     "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
@@ -558,78 +525,6 @@
   },
   {
     "type": "function",
-    "name": "reserveBaseName",
-    "inputs": [
-      {
-        "name": "params",
-        "type": "tuple",
-        "internalType": "struct IDotnsPopController.DeviceNameIssuanceWithReservation",
-        "components": [
-          {
-            "name": "issuance",
-            "type": "tuple",
-            "internalType": "struct IDotnsPopController.DeviceNameIssuance",
-            "components": [
-              {
-                "name": "label",
-                "type": "string",
-                "internalType": "string"
-              },
-              {
-                "name": "user",
-                "type": "address",
-                "internalType": "address"
-              },
-              {
-                "name": "chatKey",
-                "type": "bytes",
-                "internalType": "bytes"
-              }
-            ]
-          },
-          {
-            "name": "reservedLabel",
-            "type": "string",
-            "internalType": "string"
-          }
-        ]
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "reserveLiteName",
-    "inputs": [
-      {
-        "name": "params",
-        "type": "tuple",
-        "internalType": "struct IDotnsPopController.DeviceNameIssuance",
-        "components": [
-          {
-            "name": "label",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "user",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "chatKey",
-            "type": "bytes",
-            "internalType": "bytes"
-          }
-        ]
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "reservePersonhoodName",
     "inputs": [
       {
@@ -671,6 +566,19 @@
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "revokeName",
+    "inputs": [
+      {
+        "name": "label",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -732,19 +640,6 @@
       }
     ],
     "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "transferOwnership",
-    "inputs": [
-      {
-        "name": "newOwner",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -867,6 +762,31 @@
   },
   {
     "type": "event",
+    "name": "IssuedNameRevoked",
+    "inputs": [
+      {
+        "name": "labelhash",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "holder",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "NameRegistered",
     "inputs": [
       {
@@ -891,25 +811,6 @@
         "name": "store",
         "type": "address",
         "indexed": false,
-        "internalType": "address"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "OwnershipTransferred",
-    "inputs": [
-      {
-        "name": "previousOwner",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      },
-      {
-        "name": "newOwner",
-        "type": "address",
-        "indexed": true,
         "internalType": "address"
       }
     ],
@@ -1112,6 +1013,19 @@
   },
   {
     "type": "event",
+    "name": "ReservationsEvicted",
+    "inputs": [
+      {
+        "name": "labelhash",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "Upgraded",
     "inputs": [
       {
@@ -1194,11 +1108,6 @@
   },
   {
     "type": "error",
-    "name": "InvalidBaseLabel",
-    "inputs": []
-  },
-  {
-    "type": "error",
     "name": "InvalidChatKey",
     "inputs": [
       {
@@ -1220,12 +1129,12 @@
   },
   {
     "type": "error",
-    "name": "InvalidLiteLabel",
+    "name": "InvalidPersonhoodLabel",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "InvalidPersonhoodLabel",
+    "name": "MaintainerNotAllowed",
     "inputs": []
   },
   {
@@ -1267,15 +1176,26 @@
   },
   {
     "type": "error",
+    "name": "NotPopIssued",
+    "inputs": [
+      {
+        "name": "labelhash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "NotRoot",
     "inputs": []
   },
   {
     "type": "error",
-    "name": "OwnableInvalidOwner",
+    "name": "NotRootOrMaintainer",
     "inputs": [
       {
-        "name": "owner",
+        "name": "account",
         "type": "address",
         "internalType": "address"
       }
@@ -1345,5 +1265,10 @@
         "internalType": "bytes32"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "ZeroProtocolRegistry",
+    "inputs": []
   }
 ]

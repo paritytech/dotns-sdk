@@ -15,6 +15,7 @@ export {
   isSupportedProtocolVersion,
   readProtocolVersion,
   checkProtocolVersion,
+  runsProtocolAtLeast,
   UnsupportedProtocolVersionError,
 } from "./protocolVersion";
 
@@ -22,6 +23,8 @@ export {
   classifyDomainName,
   tryClassifyDomainName,
   ensureDomainNotRegistered,
+  ensureNotGranted,
+  NameGrantedError,
   generateCommitment,
   submitCommitment,
   commitRegistration,

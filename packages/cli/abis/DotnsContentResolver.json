@@ -38,13 +38,27 @@
   },
   {
     "type": "function",
-    "name": "initialize",
+    "name": "contenthashUpdatedAtBlock",
     "inputs": [
       {
-        "name": "initialOwner",
-        "type": "address",
-        "internalType": "address"
-      },
+        "name": "node",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "blockNumber",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "initialize",
+    "inputs": [
       {
         "name": "registry",
         "type": "address",
@@ -84,7 +98,7 @@
     "inputs": [],
     "outputs": [
       {
-        "name": "",
+        "name": "owner_",
         "type": "address",
         "internalType": "address"
       }
@@ -116,13 +130,6 @@
       }
     ],
     "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "renounceOwnership",
-    "inputs": [],
-    "outputs": [],
-    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -228,19 +235,6 @@
   },
   {
     "type": "function",
-    "name": "transferOwnership",
-    "inputs": [
-      {
-        "name": "newOwner",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "upgradeToAndCall",
     "inputs": [
       {
@@ -329,19 +323,31 @@
   },
   {
     "type": "event",
-    "name": "OwnershipTransferred",
+    "name": "TextChanged",
     "inputs": [
       {
-        "name": "previousOwner",
-        "type": "address",
+        "name": "node",
+        "type": "bytes32",
         "indexed": true,
-        "internalType": "address"
+        "internalType": "bytes32"
       },
       {
-        "name": "newOwner",
-        "type": "address",
+        "name": "indexedKey",
+        "type": "string",
         "indexed": true,
-        "internalType": "address"
+        "internalType": "string"
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
       }
     ],
     "anonymous": false
@@ -423,6 +429,11 @@
   },
   {
     "type": "error",
+    "name": "MaintainerNotAllowed",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "NotAuthorised",
     "inputs": [
       {
@@ -444,10 +455,10 @@
   },
   {
     "type": "error",
-    "name": "OwnableInvalidOwner",
+    "name": "NotRootOrMaintainer",
     "inputs": [
       {
-        "name": "owner",
+        "name": "account",
         "type": "address",
         "internalType": "address"
       }
@@ -479,5 +490,21 @@
         "internalType": "bytes32"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "ValueTooLong",
+    "inputs": [
+      {
+        "name": "length",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "ZeroProtocolRegistry",
+    "inputs": []
   }
 ]

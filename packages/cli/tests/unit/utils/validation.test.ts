@@ -145,8 +145,8 @@ describe("validateGovernanceLabel base-length rule", () => {
     );
   });
 
-  // PopRules (`_baseNameEnd`; `_stemEnd` on v0.8.0) measures every label as written
-  // unless it is a device label, so a trailing digit counts towards the base name.
+  // PopRules (`_baseNameEnd`) measures every label as written unless it is a device label, so a
+  // trailing digit counts towards the base name.
   test("measures an ordinary label whole, digits included", () => {
     expect(() => validateGovernanceLabel("abcd1")).not.toThrow();
     expect(() => validateGovernanceLabel("abcde1")).toThrow(
@@ -239,7 +239,7 @@ describe("isDeviceLabel", () => {
 });
 
 describe("baseLabelOf", () => {
-  // Mirrors PopRules' base-name rule (`_baseNameEnd`; `_stemEnd` on v0.8.0).
+  // Mirrors PopRules' base-name rule (`_baseNameEnd`).
   test("drops the separator and allocated digits from a device label", () => {
     expect(baseLabelOf("joseph.42")).toBe("joseph");
     expect(baseLabelOf("elizabeth.42")).toBe("elizabeth");
