@@ -19,6 +19,8 @@ let blocked = false;
 let clearedTo = 0n;
 // Up to v1.0.0, emptying a queue deletes its meta, so head and tail both read 0 afterwards.
 let metaDeletedOnClear = false;
+let protocolVersion = "1.1.0";
+let registered = false;
 let writes: unknown[][] = [];
 let entryReads: unknown[][] = [];
 
@@ -30,6 +32,8 @@ function fakeRead(
   args: unknown[],
 ): unknown {
   if (functionName === "protocolRegistry") return "0x00000000000000000000000000000000000000ff";
+  if (functionName === "protocolVersion") return protocolVersion;
+  if (functionName === "exists") return registered;
   if (functionName === "tldNode") return PASEO_NODE;
   if (functionName === "tld") return ".paseo";
   if (functionName === "reservationMeta") {
@@ -75,6 +79,7 @@ const ctx = {
     DOTNS_REGISTRAR_CONTROLLER: "0x00000000000000000000000000000000000000aa",
     DOTNS_RULES: "0x00000000000000000000000000000000000000bb",
     DOTNS_POP_CONTROLLER: "0x00000000000000000000000000000000000000cc",
+    DOTNS_REGISTRAR: "0x00000000000000000000000000000000000000dd",
   },
 } as unknown as realContext.DotnsContext;
 
@@ -84,6 +89,8 @@ beforeEach(() => {
   blocked = false;
   clearedTo = 0n;
   metaDeletedOnClear = false;
+  protocolVersion = "1.1.0";
+  registered = false;
   writes = [];
   entryReads = [];
   clearTldInfoCache();
@@ -150,6 +157,41 @@ describe("getReservationQueue", () => {
     ];
     const state = await getReservationQueue(ctx, "andrewsays");
     expect(describeClearing(state)).toContain("closing the name to registration again");
+  });
+
+  test("from v2.0.1, clearing the queue of a registered name ends it", async () => {
+    protocolVersion = "2.0.1";
+    registered = true;
+    queue = [
+      [ALICE, EXPIRED],
+      [BOB, ACTIVE],
+    ];
+    const state = await getReservationQueue(ctx, "andrewsays");
+    expect(state.endsOnClear).toBe(true);
+    expect(describeClearing(state)).toContain("ends the whole queue");
+    expect(describeClearing(state)).not.toContain("moves the reservation");
+  });
+
+  test("from v2.0.1, clearing the queue of an unregistered name still moves the reservation", async () => {
+    protocolVersion = "2.0.1";
+    queue = [
+      [ALICE, EXPIRED],
+      [BOB, ACTIVE],
+    ];
+    const state = await getReservationQueue(ctx, "andrewsays");
+    expect(state.endsOnClear).toBe(false);
+    expect(describeClearing(state)).toContain(`moves the reservation to ${BOB}`);
+  });
+
+  test("before v2.0.1, clearing the queue of a registered name moves the reservation", async () => {
+    registered = true;
+    queue = [
+      [ALICE, EXPIRED],
+      [BOB, ACTIVE],
+    ];
+    const state = await getReservationQueue(ctx, "andrewsays");
+    expect(state.endsOnClear).toBe(false);
+    expect(describeClearing(state)).toContain(`moves the reservation to ${BOB}`);
   });
 
   test("a drained queue has no entries and nothing to clear", async () => {
@@ -225,7 +267,7 @@ describe("expireReservation", () => {
     expect(result.queue.entries).toBe(0n);
   });
 
-  test("counts a clear that empties the queue, when the meta is deleted (v1.0.0 and v0.8.0)", async () => {
+  test("counts a clear that empties the queue, when the meta is deleted (v1.0.0)", async () => {
     head = 1n;
     queue = [
       [ALICE, EXPIRED],

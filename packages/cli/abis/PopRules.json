@@ -83,11 +83,6 @@
     "name": "initialize",
     "inputs": [
       {
-        "name": "initialOwner",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
         "name": "registry",
         "type": "address",
         "internalType": "contract IDotnsProtocolRegistry"
@@ -150,7 +145,7 @@
     "inputs": [],
     "outputs": [
       {
-        "name": "",
+        "name": "owner_",
         "type": "address",
         "internalType": "address"
       }
@@ -479,13 +474,6 @@
   },
   {
     "type": "function",
-    "name": "renounceOwnership",
-    "inputs": [],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "reservations",
     "inputs": [
       {
@@ -615,48 +603,6 @@
   },
   {
     "type": "function",
-    "name": "transferFloor",
-    "inputs": [
-      {
-        "name": "name",
-        "type": "string",
-        "internalType": "string"
-      },
-      {
-        "name": "from",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "to",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "floor",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "transferOwnership",
-    "inputs": [
-      {
-        "name": "newOwner",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "upgradeToAndCall",
     "inputs": [
       {
@@ -739,25 +685,6 @@
   },
   {
     "type": "event",
-    "name": "OwnershipTransferred",
-    "inputs": [
-      {
-        "name": "previousOwner",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      },
-      {
-        "name": "newOwner",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
     "name": "ShortNamesEnabledUpdated",
     "inputs": [
       {
@@ -832,6 +759,11 @@
   },
   {
     "type": "error",
+    "name": "MaintainerNotAllowed",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "NameReserved",
     "inputs": [
       {
@@ -858,10 +790,10 @@
   },
   {
     "type": "error",
-    "name": "OwnableInvalidOwner",
+    "name": "NotRootOrMaintainer",
     "inputs": [
       {
-        "name": "owner",
+        "name": "account",
         "type": "address",
         "internalType": "address"
       }
@@ -925,5 +857,10 @@
         "internalType": "bytes32"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "ZeroProtocolRegistry",
+    "inputs": []
   }
 ]

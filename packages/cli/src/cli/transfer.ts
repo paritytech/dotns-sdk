@@ -1,5 +1,7 @@
 import { checksumAddress, isAddress, zeroAddress, type Address, type Hex } from "viem";
+import type { Abi } from "viem";
 import { type DotnsContext, read, write, ownEvmAddress } from "../core/context";
+import { runsProtocolAtLeast } from "../core/protocolVersion";
 import { DOTNS_REGISTRAR_ABI, DOTNS_REGISTRY_ABI } from "../utils/constants";
 import {
   validateExistingNameLabel,
@@ -14,7 +16,7 @@ import {
   assertIsOwner,
   assertRegistered,
 } from "../commands/preflight";
-import { computeDomainTokenId, domainNode, formatDomainName, normaliseName } from "../core/naming";
+import { domainNode, formatDomainName, normaliseName } from "../core/naming";
 
 function isLabelLike(input: string): boolean {
   // A device name carries a separator and is still one label, so it is a valid
@@ -63,22 +65,46 @@ export async function resolveTransferRecipient(
   );
 }
 
+// The first release whose transfers carry no fee.
+const FEELESS_TRANSFERS_FROM = "2.0.1";
+
+// The registrar's transfer-fee quote on releases before FEELESS_TRANSFERS_FROM.
+const QUOTE_TRANSFER_FEE_ABI = [
+  {
+    type: "function",
+    name: "quoteTransferFee",
+    stateMutability: "view",
+    inputs: [
+      { name: "tokenId", type: "uint256" },
+      { name: "to", type: "address" },
+    ],
+    outputs: [{ name: "requiredFee", type: "uint256" }],
+  },
+] as const satisfies Abi;
+
 // The fee the registrar charges to transfer `tokenId` from its holder to `recipient`, which
-// is the amount transferFrom checks msg.value against: the name's own price when the
-// recipient does not meet the label's required tier or sits below the sender's tier, and
-// zero otherwise (also for self-transfers and escrow moves). Reverts for a soulbound name.
+// is the amount transferFrom checks msg.value against. Before FEELESS_TRANSFERS_FROM it is
+// the name's own price when the recipient does not meet the label's required tier or sits
+// below the sender's tier, and zero otherwise (also for self-transfers and escrow moves);
+// from that release every transfer is free.
 async function readTransferFee(
   ctx: DotnsContext,
   tokenId: bigint,
   recipient: Address,
 ): Promise<bigint> {
-  return read<bigint>(ctx, ctx.contracts.DOTNS_REGISTRAR, DOTNS_REGISTRAR_ABI, "quoteTransferFee", [
-    tokenId,
-    recipient,
-  ]);
+  if (await runsProtocolAtLeast(ctx, FEELESS_TRANSFERS_FROM)) return 0n;
+  return read<bigint>(
+    ctx,
+    ctx.contracts.DOTNS_REGISTRAR,
+    QUOTE_TRANSFER_FEE_ABI,
+    "quoteTransferFee",
+    [tokenId, recipient],
+  );
 }
 
-// The fee transferring `name` to `recipient` costs right now, in wei.
+// The fee transferring `name` to `recipient` costs right now, in wei. Throws for a name that
+// cannot be transferred (unregistered, a subname, or soulbound) and for the zero address, as
+// the registrar's quote did before FEELESS_TRANSFERS_FROM.
 export async function quoteTransferFee(
   ctx: DotnsContext,
   name: string,
@@ -86,7 +112,12 @@ export async function quoteTransferFee(
 ): Promise<bigint> {
   const label = await normaliseName(ctx, name);
   validateExistingNameLabel(label);
-  return readTransferFee(ctx, await computeDomainTokenId(ctx, label), checksumAddress(recipient));
+  if (recipient === zeroAddress) throw new Error("Cannot transfer a name to the zero address");
+  const inspection = await inspectName(ctx, label);
+  assertRegistered(inspection, "transfer");
+  assertIsToken(inspection, "transfer");
+  assertNotSoulbound(inspection, "transfer");
+  return readTransferFee(ctx, inspection.tokenId, checksumAddress(recipient));
 }
 
 export type TransferResult = {
@@ -120,7 +151,8 @@ export async function transferName(
   assertIsOwner(inspection, fromC, "transfer");
   const { domain, tokenId } = inspection;
 
-  // Sending less than the quoted fee reverts with TransferFeeRequired.
+  // Before FEELESS_TRANSFERS_FROM, sending less than the quoted fee reverts with
+  // TransferFeeRequired.
   const feeWei = await readTransferFee(ctx, tokenId, toC);
   const feeNative = convertWeiToNativeCeil(feeWei, ctx.nativeTokenDecimals);
 

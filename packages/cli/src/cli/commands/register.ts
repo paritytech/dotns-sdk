@@ -6,6 +6,8 @@ import {
   classifyDomainName,
   tryClassifyDomainName,
   ensureDomainNotRegistered,
+  ensureNotGranted,
+  NameGrantedError,
   commitRegistration,
   submitCommitment,
   waitForMinimumCommitmentAge,
@@ -36,6 +38,7 @@ import {
   deleteCommitmentRecord,
   decryptCommitmentSecret,
   resolveManifestCredential,
+  UnrevealableCommitmentError,
   type CommitmentRecord,
 } from "../../commands/registrationManifest";
 import {
@@ -55,20 +58,18 @@ import { step, stepStart, stepOk, printCommandHeader } from "../ui";
 import { buildDotnsContext, prepareAssetHubContext } from "../context";
 import { formatDomainName, normaliseName, readCurrentPricingVersion } from "../../core/naming";
 import { makeOnStatus } from "../txStatus";
+import { runsProtocolAtLeast } from "../../core/protocolVersion";
 import type { DotnsContext } from "../../core/context";
 import { prepareReadOnlyContext } from "./lookup";
-import { generateRandomLabel } from "../labels";
 import { resolveTransferRecipient, transferName } from "../transfer";
 
-// A cached commitment that can no longer be revealed: its preimage predates the
-// pricing fields, or the cost-model version has rotated since it was committed.
-// Distinct from an unexpected failure (RPC, decrypt), so a batch resume can skip
-// exactly this case and surface everything else.
-export class UnrevealableCommitmentError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "UnrevealableCommitmentError";
-  }
+// Where the price of a name registered for someone else goes: from dotNS 2.0.1 it is the
+// owner's refundable deposit, before that it goes to the protocol fee pot.
+export async function describeCrossPayment(ctx: DotnsContext): Promise<string> {
+  const paidInto = (await runsProtocolAtLeast(ctx, "2.0.1"))
+    ? "the owner's refundable deposit"
+    : "the protocol fee pot";
+  return `caller pays the price into ${paidInto}; owner receives the name`;
 }
 
 type PersistContext = {
@@ -229,6 +230,10 @@ export async function executeRegistration(
     return executeSubnameRegistration(options);
   }
 
+  if (!options.name) {
+    throw new Error("Missing domain label: use --name <label>");
+  }
+
   const transferDestination = resolveTransferDestination(options);
 
   if (transferDestination && !isValidTransferDestination(transferDestination)) {
@@ -261,9 +266,7 @@ export async function executeRegistration(
   const { evmAddress } = context;
   const session = buildSession(context, "Register");
 
-  const label = options.name
-    ? await normaliseName(session.ctx, options.name)
-    : generateRandomLabel(ProofOfPersonhoodStatus.NoStatus);
+  const label = await normaliseName(session.ctx, options.name);
   const domain = await formatDomainName(session.ctx, label);
 
   let ownerEvmAddress: Address = evmAddress;
@@ -285,8 +288,7 @@ export async function executeRegistration(
   console.log(chalk.gray("  Owner:     ") + chalk.white(ownerEvmAddress));
   if (crossPayer) {
     console.log(
-      chalk.gray("  Note:      ") +
-        chalk.yellow("caller pays the price into the protocol fee pot; owner receives the name"),
+      chalk.gray("  Note:      ") + chalk.yellow(await describeCrossPayment(session.ctx)),
     );
   }
   console.log(
@@ -718,6 +720,7 @@ async function executeRegularRegistration(
   await step("Classifying name", async () => classifyDomainName(session.ctx, label));
 
   await step("Checking availability", async () => ensureDomainNotRegistered(session.ctx, label));
+  await step("Checking grants", async () => ensureNotGranted(session.ctx, label, ownerEvmAddress));
 
   const { commitment, registration, secret } = await commitAtCurrentPricing(session, label, {
     owner: ownerEvmAddress,
@@ -779,13 +782,6 @@ async function resumeRegistration(
   const domain = await formatDomainName(session.ctx, label);
   printCommandHeader("Resuming", domain);
 
-  if (record.pricingVersion == null || record.maxPrice == null) {
-    throw new UnrevealableCommitmentError(
-      `Cached commitment for ${label} predates pricing binding and can no longer be revealed. ` +
-        `Discard it with \`dotns register clear ${label} --discard\` and register again.`,
-    );
-  }
-
   const registration: DomainRegistration = {
     label,
     owner: record.owner,
@@ -809,6 +805,17 @@ async function resumeRegistration(
       caller: session.caller,
       owner: record.owner,
     };
+  }
+
+  if (!record.governance) {
+    // A name granted after the commit can no longer be revealed on the paid path.
+    await step("Checking grants", async () =>
+      ensureNotGranted(session.ctx, label, record.owner).catch((error) => {
+        throw error instanceof NameGrantedError
+          ? new UnrevealableCommitmentError(error.message)
+          : error;
+      }),
+    );
   }
 
   const status = await step("Reading commitment status", async () =>
@@ -1013,8 +1020,8 @@ export async function executeClear(
   }
 
   const credential = requireManifestCredential(context, options);
-  // Resume each record independently: one unrevealable record (for example a legacy
-  // commitment that predates pricing binding) must not abort the others in the batch.
+  // Resume each record independently: one unrevealable record (for example one whose
+  // fields no longer match their sealed copy) must not abort the others in the batch.
   // Only that expected case is swallowed; any other error (RPC, decrypt, chain) is
   // unexpected and propagates.
   for (const record of pending) {
@@ -1023,6 +1030,7 @@ export async function executeClear(
       summary.resumed.push(record.label);
     } catch (error) {
       if (!(error instanceof UnrevealableCommitmentError)) throw error;
+      console.warn(chalk.yellow(`  ⚠ ${error.message}`));
       summary.failed.push(record.label);
     }
   }

@@ -25,6 +25,9 @@
     "@types/bun": "latest",
     "@types/ws": "^8.18.1"
   },
+  "overrides": {
+    "ws": "^8.23.1"
+  },
   "peerDependencies": {
     "typescript": "^5"
   },

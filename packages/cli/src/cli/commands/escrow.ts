@@ -1,8 +1,10 @@
 import { printCommandHeader } from "../ui";
+import { runsProtocolAtLeast } from "../../core/protocolVersion";
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
 import type { Address } from "viem";
+import type { DotnsContext } from "../../core/context";
 import {
   getEscrowPosition,
   listEscrowPositions,
@@ -70,6 +72,16 @@ function parsePositiveBigInt(value: string, label: string): bigint {
     throw new Error(`${label} must be a non-negative decimal integer`);
   }
   return BigInt(value.trim());
+}
+
+// The warning `escrow release` prints when the escrow clears the name as it takes custody,
+// which it does from dotNS 2.0.1; null before that.
+export async function releaseClearingWarning(
+  ctx: DotnsContext,
+  name: string,
+): Promise<string | null> {
+  if (!(await runsProtocolAtLeast(ctx, "2.0.1"))) return null;
+  return `⚠  Releasing ${name} clears its records and subnames (address, contenthash, text records and every subname under it); redeeming does not restore them.`;
 }
 
 export function attachEscrowCommands(root: Command) {
@@ -280,6 +292,11 @@ export function attachEscrowCommands(root: Command) {
             ),
           );
         }
+
+        const clearingWarning = await maybeQuiet(jsonOutput, () =>
+          releaseClearingWarning(ctx, name),
+        );
+        if (!jsonOutput && clearingWarning) console.error(chalk.yellow(clearingWarning));
 
         const result = await maybeQuiet(jsonOutput, () => releaseName(ctx, name));
 
