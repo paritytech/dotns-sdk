@@ -63,6 +63,10 @@ jobs:
           if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null; then
             npm version patch --no-git-tag-version --no-workspaces-update >/dev/null
           fi
+          # The guard also requires the deploy templates to call deploy.yml at that version.
+          version=$(jq -r .version package.json)
+          grep -rlE 'paritytech/dotns-sdk/\.github/workflows/deploy\.yml@' ../../examples --include='*.yml' --include='*.yaml' \
+            | xargs -r sed -i -E "s#(paritytech/dotns-sdk/\.github/workflows/deploy\.yml@)[^[:space:]\"'\`]+#\1v${version}#g"
           bun scripts/stackValues.ts --compare "$RUNNER_TEMP/stack-values-before.json" > "$RUNNER_TEMP/body.md"
 
       # Fails on an expired copy; one past its validUntil only warns, as it does at runtime.
@@ -84,6 +88,7 @@ jobs:
           add-paths: |
             packages/cli/.trinity
             packages/cli/package.json
+            examples
 
       - name: Fail if a stack failed to update
         if: always() && steps.update.outputs.status != '0' && steps.update.outputs.status != '2'
