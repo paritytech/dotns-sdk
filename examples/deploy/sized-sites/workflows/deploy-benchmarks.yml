@@ -56,7 +56,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.config.outputs.matrix) }}
 
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.0
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.1
     with:
       basename: deploy-benchmark-${{ matrix.slug }}
       artifact-name: deploy-benchmark-${{ matrix.slug }}

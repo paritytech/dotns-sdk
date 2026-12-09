@@ -33,7 +33,7 @@ jobs:
     name: Deploy Preview
     needs: build
     if: github.event_name == 'pull_request'
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.0
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.1
     with:
       basename: my-app
       artifact-name: site
@@ -47,7 +47,7 @@ jobs:
     name: Deploy Production
     needs: build
     if: github.event_name == 'push'
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.0
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.1
     with:
       basename: my-app
       artifact-name: site
