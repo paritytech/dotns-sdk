@@ -80,6 +80,8 @@ jobs:
         if: always() && steps.update.outputs.changed == 'true' && steps.check.outcome == 'success'
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
         with:
+          # `main` accepts only signed commits; this commits through the API, signed by GitHub.
+          sign-commits: true
           branch: chore/update-stacks
           base: main
           title: "chore(cli): update bundled stack copies"
