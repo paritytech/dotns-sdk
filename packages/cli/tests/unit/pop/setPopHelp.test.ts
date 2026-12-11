@@ -12,7 +12,7 @@ test("pop help shows commands and description", async () => {
   expect(result.exitCode).toBe(HARNESS_HELP_SUCCESS_EXIT_CODE);
 
   expect(result.combinedOutput).toContain(
-    "ProofOfPersonhood status and personhood-name reservation queues",
+    "ProofOfPersonhood status, personhood-name reservation queues and Lite personhood",
   );
   expect(result.combinedOutput).toContain("info|status [options]");
   expect(result.combinedOutput).toContain("queue [options] <name>");
@@ -91,7 +91,7 @@ test("pop help command shows pop help", async () => {
   const result = await runDotnsCli(["pop", "help"]);
   expect(result.exitCode).toBe(HARNESS_HELP_SUCCESS_EXIT_CODE);
   expect(result.combinedOutput).toContain(
-    "ProofOfPersonhood status and personhood-name reservation queues",
+    "ProofOfPersonhood status, personhood-name reservation queues and Lite personhood",
   );
 });
 

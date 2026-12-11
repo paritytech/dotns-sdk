@@ -12,6 +12,7 @@ import {
 import {
   DOTNS_NAME_WHITELIST_ABI,
   DOTNS_REGISTRAR_CONTROLLER_ABI,
+  DRY_RUN_XCM_VERSION,
   POP_RULES_ABI,
 } from "../utils/constants";
 import { formatDispatchError } from "../utils/formatting";
@@ -28,8 +29,6 @@ const TRACK_RUNTIME_NAMES: Record<GovernanceTrack, string> = {
 
 // Asset Hub's referenda count time in relay-chain blocks.
 export const RELAY_BLOCK_SECONDS = 6;
-
-const DRY_RUN_XCM_VERSION = 5;
 
 // Fixed rather than measured, so the call still fits if its proof grows before enactment.
 // A grant uses about 2e9 ref_time and 230 KB of proof; this stays well within a block.

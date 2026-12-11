@@ -1,7 +1,7 @@
 {
   "name": "@parity/dotns-cli",
   "module": "index.ts",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "type": "module",
   "private": true,
   "license": "MIT",
@@ -23,8 +23,8 @@
     "benchmark": "bun benchmarks/benchmark.ts",
     "benchmark:dashboard": "bun benchmarks/generate-dashboard.ts",
     "build": "rm -rf dist && bun run check:stacks && bun run build:cli && bun run build:lib",
-    "build:cli": "bun build src/cli/index.ts --outfile dist/cli.tmp.js --target node --format esm --external @parity/trinity-stack && echo '#!/usr/bin/env node' | cat - dist/cli.tmp.js > dist/cli.js && rm dist/cli.tmp.js && chmod +x dist/cli.js",
-    "build:lib": "bun build src/core/index.ts --outfile dist/core/index.js --target node --format esm --external @parity/trinity-stack && bun build src/core/keyring.ts --outfile dist/core/keyring.js --target node --format esm --external @parity/trinity-stack && bun build src/core/bulletin.ts --outfile dist/core/bulletin.js --target node --format esm --external @parity/trinity-stack && bunx tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build:cli": "bun build src/cli/index.ts --outfile dist/cli.tmp.js --target node --format esm --external @parity/trinity-stack --external verifiablejs && echo '#!/usr/bin/env node' | cat - dist/cli.tmp.js > dist/cli.js && rm dist/cli.tmp.js && chmod +x dist/cli.js",
+    "build:lib": "bun build src/core/index.ts --outfile dist/core/index.js --target node --format esm --external @parity/trinity-stack --external verifiablejs && bun build src/core/keyring.ts --outfile dist/core/keyring.js --target node --format esm --external @parity/trinity-stack && bun build src/core/bulletin.ts --outfile dist/core/bulletin.js --target node --format esm --external @parity/trinity-stack && bunx tsc -p tsconfig.build.json --emitDeclarationOnly",
     "check:stacks": "bunx --bun trinity-stack generate && bun scripts/checkStacks.ts",
     "stacks:update": "bunx --bun trinity-stack update",
     "verify:pack": "node ../../scripts/verifyPackExports.mjs",
@@ -97,6 +97,7 @@
     "multiformats": "^13.4.2",
     "ora": "^9.0.0",
     "polkadot-api": "^1.23.1",
+    "verifiablejs": "1.3.0-beta.4",
     "viem": "^2.43.1"
   }
 }

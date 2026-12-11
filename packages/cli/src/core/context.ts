@@ -2,7 +2,7 @@ import { encodeFunctionData, type Abi, type Address, type Hex } from "viem";
 import type { PolkadotSigner } from "polkadot-api";
 import type { ContractBatchCall, ReviveClientWrapper } from "../client/polkadotClient";
 import type { TransactionStatus } from "../types/types";
-import { OPERATION_TIMEOUT_MILLISECONDS } from "../utils/constants";
+import { OPERATION_TIMEOUT_MILLISECONDS, READ_TIMEOUT_MILLISECONDS } from "../utils/constants";
 import {
   resolveDotnsEnvironment,
   type DotnsContractAddresses,
@@ -11,8 +11,6 @@ import {
 import { isValidSubstrateAddress } from "../utils/validation";
 import { performContractCall, submitContractTransaction } from "../utils/contractInteractions";
 import { withTimeout } from "../utils/formatting";
-
-const DEFAULT_READ_TIMEOUT_MS = 30_000;
 
 export type OperationStatus = TransactionStatus | "reading" | "waiting" | "mapping";
 
@@ -74,7 +72,7 @@ export function createDotnsContext(options: CreateDotnsContextOptions): DotnsCon
     signer: options.signer,
     nativeTokenDecimals: options.clientWrapper.nativeTokenDecimals,
     nativeTokenSymbol: options.clientWrapper.nativeTokenSymbol,
-    readTimeoutMs: options.readTimeoutMs ?? DEFAULT_READ_TIMEOUT_MS,
+    readTimeoutMs: options.readTimeoutMs ?? READ_TIMEOUT_MILLISECONDS,
     opTimeoutMs: options.opTimeoutMs ?? OPERATION_TIMEOUT_MILLISECONDS,
     signal: options.signal,
     onStatus: options.onStatus ?? (() => {}),

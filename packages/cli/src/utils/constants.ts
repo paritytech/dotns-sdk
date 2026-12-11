@@ -53,6 +53,13 @@ export const DEFAULT_BULLETIN_AUTHORIZER_KEY_URI = "//Eve";
 export const BULLETIN_BLOCK_TIME_MS = 6000;
 
 export const OPERATION_TIMEOUT_MILLISECONDS = 300_000;
+export const READ_TIMEOUT_MILLISECONDS = 30_000;
+
+// XCM version the DryRunApi reports forwarded messages in; the CLI reads none of them.
+export const DRY_RUN_XCM_VERSION = 5;
+
+// The generic Substrate address format, for chains that do not declare their own.
+export const SUBSTRATE_SS58_PREFIX = 42;
 
 export const DEFAULT_COMMITMENT_BUFFER_SECONDS = 6;
 export const COMMITMENT_POLL_TIMEOUT_MS = 30_000;

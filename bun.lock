@@ -1,5 +1,6 @@
 {
   "lockfileVersion": 1,
+  "configVersion": 0,
   "workspaces": {
     "": {
       "name": "dotns-sdk",
@@ -13,7 +14,7 @@
     },
     "packages/cli": {
       "name": "@parity/dotns-cli",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "bin": {
         "dotns": "./dist/cli.js",
       },
@@ -47,6 +48,7 @@
         "multiformats": "^13.4.2",
         "ora": "^9.0.0",
         "polkadot-api": "^1.23.1",
+        "verifiablejs": "1.3.0-beta.4",
         "viem": "^2.43.1",
       },
       "devDependencies": {
@@ -2289,6 +2291,8 @@
     "validate-npm-package-license": ["validate-npm-package-license@3.0.4", "", { "dependencies": { "spdx-correct": "^3.0.0", "spdx-expression-parse": "^3.0.0" } }, "sha512-DpKm2Ui/xN7/HQKCtpZxoRWBhZ9Z0kqtygG8XCgNQ8ZlDnxuQmWhj566j8fN4Cu3/JmbhsDo7fcAJq4s9h27Ew=="],
 
     "vary": ["vary@1.1.2", "", {}, "sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg=="],
+
+    "verifiablejs": ["verifiablejs@1.3.0-beta.4", "", {}, "sha512-t+YPlwEdSdKECvkVbk+6DDDdUvhtYc2Jv99TijZ/CxO/PAng9MT+8PAJLYFNg2mE/7e4bc4G6vphUKorma52bA=="],
 
     "vfile": ["vfile@6.0.3", "", { "dependencies": { "@types/unist": "^3.0.0", "vfile-message": "^4.0.0" } }, "sha512-KzIbH/9tXat2u30jf+smMwFCsno4wHVdNmzFyL+T/L3UGqqk6JKfVqOFOZEpZSHADH1k40ab6NUIXZq422ov3Q=="],
 

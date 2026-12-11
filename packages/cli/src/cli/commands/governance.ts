@@ -7,7 +7,7 @@ import { addAuthOptions } from "./authOptions";
 import { prepareAssetHubContext, buildDotnsContext, buildReadOnlyDotnsContext } from "../context";
 import { prepareReadOnlyContext } from "./lookup";
 import { makeOnStatus } from "../txStatus";
-import { readLine } from "../io";
+import { confirm, readLine } from "../io";
 import { resolveTransferRecipient } from "../transfer";
 import {
   getMergedOptions,
@@ -189,8 +189,7 @@ async function confirmSubmission(
   costs: ProposalCosts,
   placeDeposit: boolean,
 ): Promise<boolean> {
-  const answer = await readLine(`\n${chalk.bold("? Submit this referendum?")} (y/N) `);
-  if (!/^y(es)?$/i.test(answer)) return false;
+  if (!(await confirm("Submit this referendum?"))) return false;
   if (!placeDeposit) return true;
 
   const expected = typedAmount(costs.decisionDeposit, ctx.nativeTokenDecimals);
