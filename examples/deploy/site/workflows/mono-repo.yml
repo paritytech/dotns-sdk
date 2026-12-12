@@ -45,7 +45,7 @@ jobs:
   deploy-app:
     name: Deploy App
     needs: build
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.1
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.2
     with:
       basename: my-app
       artifact-name: app-build
@@ -58,7 +58,7 @@ jobs:
   deploy-docs:
     name: Deploy Docs
     needs: [build, deploy-app]
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.1
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.2
     with:
       basename: my-app-docs
       artifact-name: docs-build
@@ -71,7 +71,7 @@ jobs:
   deploy-admin:
     name: Deploy Admin
     needs: [build, deploy-docs]
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.1
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.0.2
     with:
       basename: my-app-admin
       artifact-name: admin-build
