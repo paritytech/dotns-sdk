@@ -85,20 +85,20 @@ describe("checkLiteRegistration", () => {
   });
 
   test.each([
-    ["AlreadyRegistered", `${ADDRESS} is already a Lite person.`],
+    ["AlreadyRegistered", `${ADDRESS} already has devicehood.`],
     [
       "AccountInUse",
-      `${ADDRESS} is set as the account of a Lite alias, so it cannot register as a Lite person. ` +
+      `${ADDRESS} is set as the account of a devicehood alias, so it cannot register for devicehood. ` +
         "Register from another account.",
     ],
     ["KeyAlreadyInUse", "Another account registered the ring-VRF key of this recovery phrase."],
     [
       "TooManyLitePeople",
-      "The People chain is at its cap on Lite people and does not accept new registrations.",
+      "The People chain is at its cap on devicehood registrations and does not accept new ones.",
     ],
     [
       "PaidRegistrationLimitReached",
-      "Paid Lite registrations on the People chain are closed for now. Try again later.",
+      "Paid devicehood registrations on the People chain are closed for now. Try again later.",
     ],
     [
       "InvalidProofOfOwnership",
@@ -170,7 +170,7 @@ describe("readLiteRegistrationTerms", () => {
     return { type: "Balances", value: { type: "Transfer", value: { from, to, amount } } };
   }
 
-  test("takes the registration fee from the transfer to the Lite people pot", async () => {
+  test("takes the registration fee from the transfer to the PeopleLite pot", async () => {
     const dryRun = executedWithEvents([
       transfer(ADDRESS, OTHER, UNITS),
       transfer(ADDRESS, POT, 75n * UNITS),
@@ -180,11 +180,11 @@ describe("readLiteRegistrationTerms", () => {
     );
   });
 
-  test("rejects a successful dry run without a transfer to the Lite people pot", async () => {
+  test("rejects a successful dry run without a transfer to the PeopleLite pot", async () => {
     const dryRun = executedWithEvents([transfer(ADDRESS, OTHER, 75n * UNITS)]);
     await expect(
       readLiteRegistrationTerms(chainWithDryRun(dryRun), ADDRESS, registration),
-    ).rejects.toThrow("without a fee transfer to the Lite people pot");
+    ).rejects.toThrow("without a fee transfer to the PeopleLite pot");
   });
 
   test("reports the dispatch error of a failed execution", async () => {

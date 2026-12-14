@@ -103,7 +103,7 @@ function formatAmount(token: NativeTokenInfo, value: bigint): string {
 async function openLiteSession(options: LiteStatusOptions, signing: boolean): Promise<LiteSession> {
   if (resolveSignerKind(options.signer) === "qr") {
     throw new Error(
-      "Lite personhood derives the ring-VRF key from the account's recovery phrase, and a " +
+      "Devicehood derives the ring-VRF key from the account's recovery phrase, and a " +
         "QR-paired wallet does not share it. Use a credential that contains the phrase: " +
         `--mnemonic, ${ENV.MNEMONIC}, a key URI that starts with it, or a keystore account.`,
     );
@@ -132,7 +132,7 @@ async function openLiteSession(options: LiteStatusOptions, signing: boolean): Pr
       getChainTokenInfo(client),
       readNetworkSuffix(api),
     ]);
-    const key = await step("Deriving the Lite person key", () =>
+    const key = await step("Deriving the devicehood key", () =>
       deriveLitePersonKey(rootEntropy, networkSuffix),
     );
     const productId = liteProductId(networkSuffix);
@@ -164,9 +164,9 @@ async function openLiteSession(options: LiteStatusOptions, signing: boolean): Pr
 function describeMembership(membership: LiteMembership): string {
   switch (membership.kind) {
     case "absent":
-      return "not in the Lite people collection";
+      return "not in the people-lite collection";
     case "suspended":
-      return "suspended from the Lite people collection";
+      return "suspended from the people-lite collection";
     case "onboarding":
       return (
         `in the onboarding queue since ${formatUnixSeconds(membership.queuedAt)}, with ` +
@@ -174,12 +174,12 @@ function describeMembership(membership: LiteMembership): string {
       );
     case "awaiting-root":
       return (
-        `in Lite ring ${membership.ringIndex} at position ${membership.ringPosition}, ` +
+        `in devicehood ring ${membership.ringIndex} at position ${membership.ringPosition}, ` +
         "which the ring's root does not cover yet"
       );
     case "included":
       return (
-        `in Lite ring ${membership.ringIndex} at position ${membership.ringPosition}, ` +
+        `in devicehood ring ${membership.ringIndex} at position ${membership.ringPosition}, ` +
         `covered by root revision ${membership.revision}`
       );
   }
@@ -209,21 +209,21 @@ export function checkLiteRegistration(
     if (error.type === "Module" && error.value.type === "PeopleLite") {
       switch (error.value.value.type) {
         case "AlreadyRegistered":
-          return reject(`${address} is already a Lite person.`);
+          return reject(`${address} already has devicehood.`);
         case "AccountInUse":
           return reject(
-            `${address} is set as the account of a Lite alias, so it cannot register as a Lite ` +
-              "person. Register from another account.",
+            `${address} is set as the account of a devicehood alias, so it cannot register for ` +
+              "devicehood. Register from another account.",
           );
         case "KeyAlreadyInUse":
           return reject("Another account registered the ring-VRF key of this recovery phrase.");
         case "TooManyLitePeople":
           return reject(
-            "The People chain is at its cap on Lite people and does not accept new registrations.",
+            "The People chain is at its cap on devicehood registrations and does not accept new ones.",
           );
         case "PaidRegistrationLimitReached":
           return reject(
-            "Paid Lite registrations on the People chain are closed for now. Try again later.",
+            "Paid devicehood registrations on the People chain are closed for now. Try again later.",
           );
         case "InvalidProofOfOwnership":
           return reject("The People chain rejects the proof of ownership of the ring-VRF key.");
@@ -260,7 +260,7 @@ function printEntropy(key: LitePersonKey): void {
   console.log(chalk.bold("\n  PERSON_RING_VRF_ENTROPY=") + chalk.white(toHex(key.ringVrfEntropy)));
   console.log(
     chalk.yellow(
-      "  ⚠ Secret: this entropy controls the Lite person. Store it like a mnemonic, for example " +
+      "  ⚠ Secret: this entropy controls the account's devicehood. Store it like a mnemonic, for example " +
         "as a CI secret, and do not write it to logs.",
     ),
   );
@@ -329,12 +329,12 @@ async function runRegister(options: LiteRegisterOptions, command: Command): Prom
           "the confirmation prompt out.",
       );
     }
-    if (!jsonOutput) printCommandHeader("Register Lite person");
+    if (!jsonOutput) printCommandHeader("Register devicehood");
     const session = await maybeQuiet(jsonOutput, () => openLiteSession(merged, true));
     try {
       const { address } = session.registrant;
       const state = await maybeQuiet(jsonOutput, () =>
-        step("Reading the Lite registration", () =>
+        step("Reading the devicehood registration", () =>
           readLitePersonState(session.api, address, session.key.memberKey),
         ),
       );
@@ -343,7 +343,7 @@ async function runRegister(options: LiteRegisterOptions, command: Command): Prom
       switch (state.registration.kind) {
         case "other-key":
           throw new Error(
-            `${address} is already a Lite person with ring-VRF key ` +
+            `${address} already has devicehood with ring-VRF key ` +
               `${state.registration.registeredKey}, and its recovery phrase derives ` +
               `${session.memberKeyHex} for ${session.productId}. An account registers ` +
               `once. ${NOT_SUBMITTED_NOTE}`,
@@ -358,7 +358,7 @@ async function runRegister(options: LiteRegisterOptions, command: Command): Prom
           if (!jsonOutput) {
             console.log(
               chalk.gray(
-                `\n  The account is already a Lite person with this key. ${NOT_SUBMITTED_NOTE}`,
+                `\n  The account already has devicehood with this key. ${NOT_SUBMITTED_NOTE}`,
               ),
             );
           }
@@ -408,7 +408,7 @@ async function runRegister(options: LiteRegisterOptions, command: Command): Prom
       }
       if (membership?.kind === "suspended") {
         throw new Error(
-          `The ring-VRF key ${session.memberKeyHex} is suspended from the Lite people ` +
+          `The ring-VRF key ${session.memberKeyHex} is suspended from the people-lite ` +
             "collection, so it cannot prove membership.",
         );
       }
@@ -432,13 +432,13 @@ async function runRegister(options: LiteRegisterOptions, command: Command): Prom
         }
         if (merged.showEntropy) printEntropy(session.key);
         if (membership?.kind === "included") {
-          console.log(chalk.green("\n✓ Lite person in a built ring\n"));
+          console.log(chalk.green("\n✓ Devicehood key in a built ring\n"));
         } else {
           console.log(
             chalk.yellow(
-              "\n  The key is not in a built Lite ring yet. Run this command again, which does " +
+              "\n  The key is not in a built devicehood ring yet. Run this command again, which does " +
                 "not submit anything for a registered account, or follow it with " +
-                "`dotns pop lite status`.\n",
+                "`dotns pop devicehood status`.\n",
             ),
           );
         }
@@ -469,11 +469,11 @@ async function runStatus(options: LiteStatusOptions, command: Command): Promise<
   const jsonOutput = getJsonFlag(command);
   try {
     const merged = getMergedOptions(command, options) as LiteStatusOptions;
-    if (!jsonOutput) printCommandHeader("Lite person status");
+    if (!jsonOutput) printCommandHeader("Devicehood status");
     const session = await maybeQuiet(jsonOutput, () => openLiteSession(merged, false));
     try {
       const state = await maybeQuiet(jsonOutput, () =>
-        step("Reading the Lite registration", () =>
+        step("Reading the devicehood registration", () =>
           readLitePersonState(session.api, session.registrant.address, session.key.memberKey),
         ),
       );
@@ -502,21 +502,19 @@ async function runStatus(options: LiteStatusOptions, command: Command): Promise<
   }
 }
 
-export function attachLitePersonCommands(popCommand: Command): void {
+export function attachDevicehoodCommands(popCommand: Command): void {
   const liteCommand = popCommand
-    .command("lite")
-    .description(
-      "Lite personhood on the People chain, which lets an account claim Bulletin storage",
-    );
+    .command("devicehood")
+    .description("Devicehood on the People chain, which lets an account claim Bulletin storage");
 
   const registerCommand = liteCommand
     .command("register")
     .description(
-      "Make the signing account a Lite person by paying the non-refundable registration fee",
+      "Register the signing account for devicehood by paying the non-refundable registration fee",
     )
     .option(
       "--wait <minutes>",
-      "Minutes to wait for the key to enter a built Lite ring; 0 returns without waiting",
+      "Minutes to wait for the key to enter a built devicehood ring; 0 returns without waiting",
       parseWaitMinutes,
       30,
     )
@@ -531,7 +529,9 @@ export function attachLitePersonCommands(popCommand: Command): void {
 
   const statusCommand = liteCommand
     .command("status")
-    .description("Show the account's Lite registration and its key's place in the Lite rings")
+    .description(
+      "Show the account's devicehood registration and its key's place in the devicehood rings",
+    )
     .option("--show-entropy", "Also print the ring-VRF entropy, which is a secret", false)
     .option("--json", "Output result as JSON (suppresses all other output)", false);
   addKeystoreOptions(addNetworkOptions(statusCommand)).action(runStatus);

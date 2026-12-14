@@ -12,7 +12,7 @@ import {
 const DEV_PHRASE = "bottom drive obey lake curtain smoke basket hold race lonely fit walk";
 const encode = (text: string) => new TextEncoder().encode(text);
 
-describe("Lite person ring-VRF entropy", () => {
+describe("Devicehood ring-VRF entropy", () => {
   // host-rust-core, product_account.rs: person_ring_vrf_entropy_matches_ios_vectors and
   // person_ring_vrf_entropy_follows_the_network_suffix (root entropy 1..=32).
   const rootEntropy = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
@@ -42,12 +42,12 @@ describe("Lite person ring-VRF entropy", () => {
 
   test("rejects a key URI that does not contain a recovery phrase", () => {
     expect(() => parseMnemonicEntropy("//Alice")).toThrow(
-      "The credential does not contain a BIP-39 recovery phrase, so the Lite person key cannot be derived from it.",
+      "The credential does not contain a BIP-39 recovery phrase, so the devicehood key cannot be derived from it.",
     );
   });
 });
 
-describe("Lite registration proof", () => {
+describe("Devicehood registration proof", () => {
   const accountId = Uint8Array.from({ length: 32 }, () => 0xaa);
   const memberKey = Uint8Array.from({ length: 32 }, () => 0xbb);
 

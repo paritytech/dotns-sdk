@@ -76,7 +76,7 @@ export function parseMnemonicEntropy(credential: string): Uint8Array {
   const phrase = credential.split("/")[0]!.trim().split(/\s+/).join(" ");
   if (!validateMnemonic(phrase)) {
     throw new Error(
-      "The credential does not contain a BIP-39 recovery phrase, so the Lite person key " +
+      "The credential does not contain a BIP-39 recovery phrase, so the devicehood key " +
         "cannot be derived from it.",
     );
   }

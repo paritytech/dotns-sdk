@@ -86,7 +86,7 @@ export async function readNetworkSuffix(api: PeopleApi): Promise<Uint8Array> {
   ).asBytes();
   if (suffix.length === 0) {
     throw new Error(
-      "The People chain does not declare a network suffix, so the Lite person key cannot be derived.",
+      "The People chain does not declare a network suffix, so the devicehood key cannot be derived.",
     );
   }
   return suffix;
@@ -234,7 +234,7 @@ export async function readLiteRegistrationTerms(
   );
   if (feeTransfer?.type !== "Balances" || feeTransfer.value.type !== "Transfer") {
     throw new Error(
-      "The dry run of the registration succeeded without a fee transfer to the Lite people pot, " +
+      "The dry run of the registration succeeded without a fee transfer to the PeopleLite pot, " +
         "so the registration fee is unknown.",
     );
   }
@@ -268,7 +268,7 @@ export async function submitLiteRegistration(
     throw new Error(
       `PeopleLite.register_with_fee was not finalized within ` +
         `${OPERATION_TIMEOUT_MILLISECONDS / 1000} seconds. The transaction may still be ` +
-        "included: run `dotns pop lite register` again or `dotns pop lite status` to see the " +
+        "included: run `dotns pop devicehood register` again or `dotns pop devicehood status` to see the " +
         "outcome.",
     );
   });
