@@ -17,12 +17,12 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_QR_APP_ID, ENV } from "./env";
 import type { SignerHandle } from "../core/keyring";
+import { SUBSTRATE_SS58_PREFIX } from "../utils/constants";
 
 type TerminalAdapter = ReturnType<typeof createTerminalAdapter>;
 type AdapterOptions = Parameters<typeof createTerminalAdapter>[0];
 type WalletSession = Awaited<ReturnType<typeof waitForSessions>>[number];
 
-const SUBSTRATE_SS58_PREFIX = 42;
 const DEFAULT_PAIR_TIMEOUT_MS = 120_000;
 const EXISTING_SESSION_TIMEOUT_MS = 3_000;
 // Session files whose topic binding must rotate for a fresh pairing.

@@ -179,18 +179,14 @@ function warnReadOnlyDefaultAccount(
   );
 }
 
-export async function prepareReadOnlyContext(
-  options: AuthSource & { rpc?: string },
-  { reportsOnCaller = false }: ReadOnlyContextOptions = {},
-): Promise<ReadOnlyContext> {
-  const environment = getActiveDotnsEnvironment();
-  const rpc = resolveRpc(options.rpc);
-
-  const readOnlyContext = await step(`Connecting RPC ${redactRpcUrl(rpc)}`, async () =>
-    createReadOnlyChainContext(rpc, environment.descriptor.network),
-  );
-  const { clientWrapper, nativeTokenDecimals, nativeTokenSymbol } = readOnlyContext;
-
+/**
+ * The account a read reports on or reads from: the one the auth flags select, otherwise the
+ * environment's, otherwise the shared dev account, with a warning when the caller is the subject.
+ */
+export async function resolveReadOnlyAuth(
+  options: AuthSource,
+  reportsOnCaller: boolean,
+): Promise<ResolvedReadOnlyAuth> {
   const auth = await step("Resolving read-only account", async () => {
     if (hasAnyAuthHint(options)) {
       const merged = withReadOnlyPasswordFallback(options);
@@ -212,6 +208,22 @@ export async function prepareReadOnlyContext(
   });
 
   warnReadOnlyDefaultAccount(auth.resolvedFrom, reportsOnCaller);
+  return auth;
+}
+
+export async function prepareReadOnlyContext(
+  options: AuthSource & { rpc?: string },
+  { reportsOnCaller = false }: ReadOnlyContextOptions = {},
+): Promise<ReadOnlyContext> {
+  const environment = getActiveDotnsEnvironment();
+  const rpc = resolveRpc(options.rpc);
+
+  const readOnlyContext = await step(`Connecting RPC ${redactRpcUrl(rpc)}`, async () =>
+    createReadOnlyChainContext(rpc, environment.descriptor.network),
+  );
+  const { clientWrapper, nativeTokenDecimals, nativeTokenSymbol } = readOnlyContext;
+
+  const auth = await resolveReadOnlyAuth(options, reportsOnCaller);
 
   const keypair = await step("Loading keypair", async () =>
     createAccountFromSource(auth.source, auth.isKeyUri),

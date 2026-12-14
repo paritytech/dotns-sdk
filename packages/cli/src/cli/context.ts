@@ -126,7 +126,25 @@ async function logFreeBalance(
   }
 }
 
-export type ExpectedChainKind = "asset-hub" | "bulletin";
+export type ExpectedChainKind = "asset-hub" | "bulletin" | "people";
+
+const CHAIN_NAMES: Record<ExpectedChainKind, string> = {
+  "asset-hub": "Asset Hub",
+  bulletin: "bulletin chain",
+  people: "People chain",
+};
+
+const ENDPOINT_HINTS: Record<ExpectedChainKind, string> = {
+  "asset-hub": "Check --env, --stack, --rpc and DOTNS_RPC.",
+  bulletin: "Check --env, --stack, --bulletin-rpc and DOTNS_BULLETIN_RPC.",
+  people: "Check --env and --stack.",
+};
+
+function expectedGenesis(chainKind: ExpectedChainKind, environment: DotnsEnvironmentConfig) {
+  if (chainKind === "asset-hub") return environment.genesisHash;
+  return chain(environment.descriptor, chainKind === "bulletin" ? "Bulletin" : "People")
+    .genesisHash;
+}
 
 // Names the chain a genesis hash belongs to when it is one we pin, so a
 // mismatch error can say "that endpoint is previewnet's bulletin chain"
@@ -139,6 +157,9 @@ function describeKnownChain(genesisHash: string): string | undefined {
     }
     if (chain(environment.descriptor, "Bulletin").genesisHash.toLowerCase() === needle) {
       return `${environment.id}'s bulletin chain`;
+    }
+    if (chain(environment.descriptor, "People").genesisHash.toLowerCase() === needle) {
+      return `${environment.id}'s People chain`;
     }
   }
   return undefined;
@@ -153,13 +174,10 @@ export async function assertExpectedChain(
   environment: DotnsEnvironmentConfig = getActiveDotnsEnvironment(),
 ): Promise<void> {
   if (process.env[ENV.SKIP_CHAIN_CHECK] === "1") return;
-  const expected =
-    chainKind === "bulletin"
-      ? chain(environment.descriptor, "Bulletin").genesisHash
-      : environment.genesisHash;
+  const expected = expectedGenesis(chainKind, environment);
   const actual = (await rawClient.getChainSpecData()).genesisHash;
   if (typeof actual === "string" && actual.toLowerCase() === expected.toLowerCase()) return;
-  const chainName = chainKind === "bulletin" ? "bulletin chain" : "Asset Hub";
+  const chainName = CHAIN_NAMES[chainKind];
   const known = typeof actual === "string" ? describeKnownChain(actual) : undefined;
   const actualLine = known
     ? `the endpoint is ${known} (genesis ${actual})`
@@ -169,9 +187,7 @@ export async function assertExpectedChain(
       `WRONG CHAIN: refusing to continue.`,
       `Selected environment: ${environment.id} (expects ${chainName} genesis ${expected})`,
       `Connected endpoint:   ${actualLine}`,
-      chainKind === "bulletin"
-        ? `Check --env, --stack, --bulletin-rpc and DOTNS_BULLETIN_RPC.`
-        : `Check --env, --stack, --rpc and DOTNS_RPC.`,
+      ENDPOINT_HINTS[chainKind],
       ...(environment.publishedLink && !known
         ? [
             `If ${environment.label} restarted, the copy of its stack in this CLI is outdated.`,

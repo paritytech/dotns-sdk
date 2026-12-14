@@ -87,6 +87,8 @@ export function formatDispatchError(dispatchError: unknown): string {
     const moduleError = error.value as { type: string; value?: { type: string } };
     return `Module error: ${moduleError.type}.${moduleError.value?.type || "Unknown"}`;
   }
+  const detail = (error.value as { type?: unknown } | null | undefined)?.type;
+  if (error.type !== undefined && typeof detail === "string") return `${error.type}.${detail}`;
   return error.type ?? formatErrorMessage(dispatchError);
 }
 

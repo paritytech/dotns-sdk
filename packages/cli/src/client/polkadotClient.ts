@@ -10,7 +10,11 @@ import { decodeAddress } from "@polkadot/util-crypto";
 import { isAddress, type Address, type Hash } from "viem";
 import type { ReviveCallResult, SubstrateWeight, TransactionStatus } from "../types/types";
 import { ensureError, formatDispatchError } from "../utils/formatting";
-import { DEFAULT_NATIVE_TOKEN_DECIMALS, DEFAULT_NATIVE_TOKEN_SYMBOL } from "../utils/constants";
+import {
+  DEFAULT_NATIVE_TOKEN_DECIMALS,
+  DEFAULT_NATIVE_TOKEN_SYMBOL,
+  DRY_RUN_XCM_VERSION,
+} from "../utils/constants";
 
 export type PolkadotApiClient = TypedApi<Paseo>;
 
@@ -26,9 +30,6 @@ export type ContractBatchCall = {
   weightLimit?: { ref_time: bigint; proof_size: bigint };
   storageDepositLimit?: bigint;
 };
-
-// XCM version the DryRunApi reports its forwarded messages in; this SDK reads none of them.
-const DRY_RUN_XCM_VERSION = 5;
 
 // Each network's own metadata backs PAPI's runtime checks; Polkadot shares Paseo's call
 // shapes for everything the SDK uses, so one compile-time type serves both. `network` is

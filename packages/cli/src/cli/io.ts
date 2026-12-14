@@ -1,3 +1,4 @@
+import chalk from "chalk";
 import { ENV } from "./env";
 import { MIN_KEYSTORE_PASSWORD_LENGTH } from "../utils/constants";
 
@@ -82,6 +83,12 @@ export async function readLine(promptText: string): Promise<string> {
     };
     stdin.on("data", onData);
   });
+}
+
+/** Prompts with a yes/no question on the terminal; only `y` or `yes` confirms. */
+export async function confirm(question: string): Promise<boolean> {
+  const answer = await readLine(`\n${chalk.bold(`? ${question}`)} (y/N) `);
+  return /^y(es)?$/i.test(answer);
 }
 
 export async function promptNewPassword(): Promise<string> {

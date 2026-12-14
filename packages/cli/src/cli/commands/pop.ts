@@ -9,6 +9,7 @@ import {
   type ReservationQueueState,
 } from "../../commands/reservationQueue";
 import { addAuthOptions } from "./authOptions";
+import { attachDevicehoodCommands } from "./litePerson";
 import type { CommandOptions } from "../../types/types";
 import { ProofOfPersonhoodStatus } from "../../types/types";
 import { buildDotnsContext, buildReadOnlyDotnsContext, prepareAssetHubContext } from "../context";
@@ -100,7 +101,7 @@ function printQueue(queue: ReservationQueueState): void {
 export function attachPopCommands(root: Command): void {
   const popCommand = root
     .command("pop")
-    .description("ProofOfPersonhood status and personhood-name reservation queues");
+    .description("ProofOfPersonhood status, personhood-name reservation queues and devicehood");
 
   addAuthOptions(popCommand);
 
@@ -221,4 +222,6 @@ export function attachPopCommands(root: Command): void {
       }
     },
   );
+
+  attachDevicehoodCommands(popCommand);
 }

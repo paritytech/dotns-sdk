@@ -541,6 +541,30 @@ dotns pop queue alice
 dotns pop expire alice --account default
 ```
 
+### Devicehood
+
+An account with devicehood on the People chain of the selected network can claim Bulletin long-term storage, for example with bulletin-deploy's `--claim-long-term-storage lite`. `pop devicehood register` registers the signing account for devicehood by paying the registration fee with `PeopleLite.register_with_fee`. The fee is not refundable: 75 DOT on Polkadot and 75 PAS on Paseo Next v2, unless governance changes it.
+
+The devicehood key is a ring-VRF (Bandersnatch) key derived from the account's BIP-39 recovery phrase, the same key every RFC-0022 host derives for that phrase: the product `peopl.<network suffix>` at index 1, where the People chain declares the suffix (`peopl.dot` on Polkadot, `peopl.paseo` on Paseo Next v2, `peopl.testnet` on Previewnet). Both commands therefore take a credential that contains a recovery phrase: `--mnemonic`, `DOTNS_MNEMONIC`, a key URI that starts with a phrase such as `"<12 words>//0"`, or a keystore account stored with either. Derivation junctions after the phrase change the signing account and leave the devicehood key unchanged. A key URI without a phrase, such as `//Alice`, and the QR signer are rejected.
+
+Before it prompts for confirmation, `pop devicehood register` dry-runs the exact registration on the People chain from the signing account. When the chain would reject it, the command reports why and does not submit anything: the account already has devicehood or is set as the account of a devicehood alias, the key is registered by another account, the chain is at its cap on devicehood registrations, paid registrations are closed for now, or the balance does not cover the fee. It also stops when the free balance does not cover the fee the dry run reports, the estimated transaction fee and the amount that must remain for the account to stay alive. It then shows the fee and prompts for confirmation; `--yes` confirms in advance for non-interactive use, and `--json` requires `--yes`. When the account already has devicehood with this key, the command does not submit anything and reports the key's place in the devicehood rings. When another account registered the key, it fails without submitting anything.
+
+A new key waits in the onboarding queue until the chain places it in a devicehood ring, and the ring's root has to cover it before the key can prove membership. `pop devicehood register` waits for that up to `--wait` minutes (30 by default; 0 does not wait), and exits with status 0 when the wait runs out. Run the command again, which does not submit anything once the account is registered, or `pop devicehood status` to follow it. A suspended key is an error. When the ring read after a paid registration fails, the registration still counts: `--json` reports `membership` as `null` and the reason in `waitError`.
+
+`--show-entropy` prints the ring-VRF entropy, the value `PERSON_RING_VRF_ENTROPY` takes, with both commands; without it, the text output and `--json` do not include it. The entropy is a secret that controls the account's devicehood: store it like a mnemonic, for example as a CI secret, and do not write it to logs. It derives from the recovery phrase, so either command prints it again later.
+
+```bash
+# Register the signing account for devicehood, confirming the fee at the prompt
+dotns pop devicehood register --account ci --show-entropy
+
+# Non-interactive: confirm the fee in advance and return without waiting for a ring
+dotns pop devicehood register --env paseo-v2 --yes --wait 0
+
+# Registration and ring state; add --show-entropy to print PERSON_RING_VRF_ENTROPY
+dotns pop devicehood status --account ci
+dotns pop devicehood status --account ci --show-entropy --json
+```
+
 ### Bulletin Storage
 
 All bulletin commands require authentication.
