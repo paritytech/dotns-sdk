@@ -6,7 +6,7 @@ import { DOTNS_CONTENT_RESOLVER_ABI } from "../../../src/utils/constants";
 import { runDotnsCli } from "../../_helpers/cliHelpers";
 
 // A multisig approves the deployer by submitting this call itself, so the call must be the
-// content resolver's setApprovalForAll, dry-run from the multisig, not from the CLI's signer.
+// content resolver's setApprovalForAll, with the multisig as the origin of its dry run.
 
 const MULTISIG = "5CY8XqVqeAgsxtT23mxPW1NTuPWzFtbkV9tFty84WNfeDQhR";
 const MULTISIG_POLKADOT_FORMAT = "1URgAkuVwxMQRTY1R1PeACcm1WdxC9tZeck4G7R4ThAPqsZ";
@@ -18,7 +18,7 @@ const CONTENT_RESOLVER = "0x00000000000000000000000000000000000000dd" as Address
 
 const reads: { functionName: string; args: unknown[] }[] = [];
 
-// Test files share one module registry, so later files get the context this file found.
+// Test files share one module registry, so afterAll restores the context for later files.
 const contextBefore = { ...realContext };
 afterAll(() => {
   mock.module("../../../src/core/context", () => contextBefore);
@@ -43,19 +43,19 @@ mock.module("../../../src/core/context", () => ({
 const { buildRecordDelegateCall, getRecordDelegate } =
   await import("../../../src/commands/delegate");
 
-function fakeContext() {
-  const built: { call: ContractBatchCall; origin: string }[] = [];
+function createFakeContext() {
+  const buildRequests: { call: ContractBatchCall; origin: string }[] = [];
   const ctx = {
     contracts: { DOTNS_CONTENT_RESOLVER: CONTENT_RESOLVER },
     opTimeoutMs: 10_000,
     clientWrapper: {
       buildContractCall: async (call: ContractBatchCall, origin: string) => {
-        built.push({ call, origin });
+        buildRequests.push({ call, origin });
         return { callData: "0xca11", estimatedFee: 7n };
       },
     },
   } as unknown as realContext.DotnsContext;
-  return { ctx, built };
+  return { ctx, buildRequests };
 }
 
 function decodeApproval(call: ContractBatchCall) {
@@ -68,7 +68,7 @@ beforeEach(() => {
 
 describe("buildRecordDelegateCall", () => {
   test("builds the owner's approval of the operator on the content resolver", async () => {
-    const { ctx, built } = fakeContext();
+    const { ctx, buildRequests } = createFakeContext();
 
     const result = await buildRecordDelegateCall(ctx, MULTISIG, OPERATOR, true);
 
@@ -79,45 +79,45 @@ describe("buildRecordDelegateCall", () => {
       callData: "0xca11",
       estimatedFee: 7n,
     });
-    expect(built).toHaveLength(1);
-    expect(built[0]!.origin).toBe(MULTISIG);
-    expect(built[0]!.call.contractAddress).toBe(CONTENT_RESOLVER);
-    const decoded = decodeApproval(built[0]!.call);
-    expect(decoded.functionName).toBe("setApprovalForAll");
-    expect(decoded.args).toEqual([OPERATOR, true]);
+    expect(buildRequests).toHaveLength(1);
+    expect(buildRequests[0]!.origin).toBe(MULTISIG);
+    expect(buildRequests[0]!.call.contractAddress).toBe(CONTENT_RESOLVER);
+    const approval = decodeApproval(buildRequests[0]!.call);
+    expect(approval.functionName).toBe("setApprovalForAll");
+    expect(approval.args).toEqual([OPERATOR, true]);
   });
 
   test("builds a revoke when approved is false", async () => {
-    const { ctx, built } = fakeContext();
+    const { ctx, buildRequests } = createFakeContext();
 
     await buildRecordDelegateCall(ctx, MULTISIG, OPERATOR, false);
 
-    expect(decodeApproval(built[0]!.call).args).toEqual([OPERATOR, false]);
+    expect(decodeApproval(buildRequests[0]!.call).args).toEqual([OPERATOR, false]);
   });
 
   test("accepts the owner in the Polkadot address format", async () => {
-    const { ctx, built } = fakeContext();
+    const { ctx, buildRequests } = createFakeContext();
 
     await buildRecordDelegateCall(ctx, MULTISIG_POLKADOT_FORMAT, OPERATOR, true);
 
-    expect(built[0]!.origin).toBe(MULTISIG_POLKADOT_FORMAT);
+    expect(buildRequests[0]!.origin).toBe(MULTISIG_POLKADOT_FORMAT);
   });
 
-  test("rejects an owner that is not an SS58 address, before building anything", async () => {
-    const { ctx, built } = fakeContext();
+  test("rejects an owner that is not an SS58 address, before building the call", async () => {
+    const { ctx, buildRequests } = createFakeContext();
 
-    for (const owner of ["paritytech.dot", MULTISIG_BAD_CHECKSUM, OWNER_EVM]) {
+    for (const owner of ["paritytech.dot", "airdrop", MULTISIG_BAD_CHECKSUM, OWNER_EVM]) {
       await expect(buildRecordDelegateCall(ctx, owner, OPERATOR, true)).rejects.toThrow(
-        "must be the SS58 address",
+        `${owner} is not an SS58 address`,
       );
     }
-    expect(built).toHaveLength(0);
+    expect(buildRequests).toHaveLength(0);
   });
 });
 
 describe("getRecordDelegate", () => {
-  test("reads the approval of the given owner", async () => {
-    const { ctx } = fakeContext();
+  test("reads the approval of the owner argument", async () => {
+    const { ctx } = createFakeContext();
 
     await getRecordDelegate(ctx, OPERATOR, OWNER_EVM);
 
@@ -125,7 +125,7 @@ describe("getRecordDelegate", () => {
   });
 
   test("reads the approval of the caller without an owner", async () => {
-    const { ctx } = fakeContext();
+    const { ctx } = createFakeContext();
 
     await getRecordDelegate(ctx, OPERATOR);
 
@@ -139,6 +139,7 @@ describe("delegate records --dry-run", () => {
       [],
       ["--owner", OPERATOR],
       ["--owner", "paritytech"],
+      ["--owner", "airdrop"],
       ["--owner", MULTISIG_BAD_CHECKSUM],
     ]) {
       const result = await runDotnsCli(["delegate", "records", OPERATOR, "--dry-run", ...owner]);

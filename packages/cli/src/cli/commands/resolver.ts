@@ -80,7 +80,9 @@ export function attachResolverCommands(root: Command) {
         console.log(chalk.gray("  resolver: ") + chalk.white(result.resolver));
         console.log(
           chalk.gray("  tx:       ") +
-            (result.txHash ? chalk.blue(result.txHash) : chalk.gray("(already set, nothing sent)")),
+            (result.txHash
+              ? chalk.blue(result.txHash)
+              : chalk.gray("(already set, transaction not sent)")),
         );
         console.log(chalk.green("\n✓ Complete\n"));
       }

@@ -6,7 +6,7 @@ import { getResolverNodeInfo } from "./resolverAuth";
 
 export type ResolverViewResult = {
   domain: string;
-  /** The resolver the registry points the name at, or null when it points nowhere. */
+  /** The resolver the registry points the name at, or null when the registry has no resolver for it. */
   resolver: Address | null;
   isContentResolver: boolean;
 };
@@ -14,7 +14,7 @@ export type ResolverViewResult = {
 export type ResolverSetResult = {
   domain: string;
   resolver: Address;
-  /** Null when the name already pointed at the content resolver and nothing was sent. */
+  /** Null when the name already pointed at the content resolver and the command did not send a transaction. */
   txHash: Hex | null;
 };
 
@@ -43,8 +43,8 @@ export async function getResolver(ctx: DotnsContext, name: string): Promise<Reso
 /**
  * Points `name` at the content resolver, which stores the records `content set` and `text set`
  * write. Works for a name the signer may manage, and for a subname under such a name even when
- * another account owns the subname. Sends nothing when the name already points there; fails when
- * the name is not registered or the signer may manage neither it nor its parent.
+ * another account owns the subname. Does not send a transaction when the name already points
+ * there. Fails when the name is not registered or the signer may manage neither it nor its parent.
  */
 export async function setContentResolver(
   ctx: DotnsContext,
@@ -58,8 +58,8 @@ export async function setContentResolver(
     throw new Error(`Domain ${domain} is not registered`);
   }
   const target = ctx.contracts.DOTNS_CONTENT_RESOLVER;
-  const current = await readResolver(ctx, node);
-  if (current !== null && isAddressEqual(current, target)) {
+  const currentResolver = await readResolver(ctx, node);
+  if (currentResolver !== null && isAddressEqual(currentResolver, target)) {
     return { domain, resolver: target, txHash: null };
   }
 
@@ -71,9 +71,9 @@ export async function setContentResolver(
   let functionName = "setResolver";
   let args: unknown[] = [node, target];
   if (!(await isAuthorised(node))) {
-    const separator = label.indexOf(".");
-    const parentLabel = label.slice(separator + 1);
-    const parentNode = separator > 0 ? await domainNode(ctx, parentLabel) : null;
+    const separatorIndex = label.indexOf(".");
+    const parentLabel = label.slice(separatorIndex + 1);
+    const parentNode = separatorIndex > 0 ? await domainNode(ctx, parentLabel) : null;
     if (parentNode === null || !(await isAuthorised(parentNode))) {
       throw new Error(
         `${caller} may not change the resolver of ${domain}: only its owner, a delegate set with ` +
@@ -81,7 +81,9 @@ export async function setContentResolver(
       );
     }
     functionName = "setSubnodeResolver";
-    args = [{ parentNode, subLabel: label.slice(0, separator), parentLabel, resolver: target }];
+    args = [
+      { parentNode, subLabel: label.slice(0, separatorIndex), parentLabel, resolver: target },
+    ];
   }
 
   const txHash = await write(

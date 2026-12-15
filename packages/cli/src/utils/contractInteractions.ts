@@ -148,8 +148,8 @@ export async function performContractCall<T>(
 }
 
 /**
- * Runs `operation` with a signal that aborts on `signal` or after `opTimeoutMs`, so nothing is
- * signed after a timeout. A contract revert fails with the error `abi` defines for it.
+ * Runs `operation` with a signal that aborts on `signal` or after `opTimeoutMs`, so the operation
+ * does not sign anything after a timeout. A contract revert fails with the error `abi` defines.
  */
 export async function runContractOperation<T>(
   operation: (signal: AbortSignal) => Promise<T>,

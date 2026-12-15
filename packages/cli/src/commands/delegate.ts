@@ -102,7 +102,7 @@ export async function buildRecordDelegateCall(
 ): Promise<RecordDelegateCall> {
   if (!isSs58Address(owner)) {
     throw new Error(
-      `The owner must be the SS58 address of the account that submits the call, not ${owner}`,
+      `${owner} is not an SS58 address. The owner is the account that submits the call.`,
     );
   }
   const call = await buildUnsignedCall(

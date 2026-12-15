@@ -62,15 +62,15 @@ describe("registerSubnode creates the subname and points it at the content resol
     await registerSubnode(ctx, "blog", "alice", OWNER);
 
     expect(batches).toHaveLength(1);
-    const [create, point] = batches[0]!;
-    expect(create!.functionName).toBe("setSubnodeOwner");
-    const record = create!.args[0] as EncodedSubnodeRecord;
+    const [ownerCall, resolverCall] = batches[0]!;
+    expect(ownerCall!.functionName).toBe("setSubnodeOwner");
+    const record = ownerCall!.args[0] as EncodedSubnodeRecord;
     expect(record.persist).toBe(true);
     expect(record.subLabel).toBe("blog");
     expect(record.parentNode).toBe(ALICE_NODE);
 
     // Without a fixed weight the resolver call is dry-run before the subname exists and reverts.
-    expect(point).toMatchObject({
+    expect(resolverCall).toMatchObject({
       address: ctx.contracts.DOTNS_REGISTRY,
       functionName: "setSubnodeResolver",
       args: [

@@ -16,7 +16,7 @@ const REVERSE_RESOLVER = "0x00000000000000000000000000000000000000ee";
 const writes: { functionName: string; args: unknown[] }[] = [];
 const authorisedNodes = new Set<string>();
 let currentResolver: string = REVERSE_RESOLVER;
-let registered = true;
+let isRegistered = true;
 
 function fakeRead(
   _ctx: unknown,
@@ -28,8 +28,8 @@ function fakeRead(
   if (functionName === "protocolRegistry") return "0x00000000000000000000000000000000000000ff";
   if (functionName === "tldNode") return PASEO_NODE;
   if (functionName === "tld") return ".paseo";
-  if (functionName === "recordExists") return registered;
-  if (functionName === "owner") return registered ? OWNER : zeroAddress;
+  if (functionName === "recordExists") return isRegistered;
+  if (functionName === "owner") return isRegistered ? OWNER : zeroAddress;
   if (functionName === "resolver") return currentResolver;
   if (functionName === "isAuthorised") return authorisedNodes.has(args[0] as string);
   throw new Error(`unexpected read: ${functionName}`);
@@ -47,7 +47,7 @@ async function fakeWrite(
   return "0xf00d";
 }
 
-// Test files share one module registry, so later files get the context this file found.
+// Test files share one module registry, so afterAll restores the context for later files.
 const contextBefore = { ...realContext };
 afterAll(() => {
   mock.module("../../../src/core/context", () => contextBefore);
@@ -77,7 +77,7 @@ beforeEach(() => {
   writes.length = 0;
   authorisedNodes.clear();
   currentResolver = REVERSE_RESOLVER;
-  registered = true;
+  isRegistered = true;
   clearTldInfoCache();
 });
 
@@ -100,7 +100,7 @@ describe("getResolver", () => {
     });
   });
 
-  test("reports a name that points nowhere", async () => {
+  test("reports a name without a resolver", async () => {
     currentResolver = zeroAddress;
 
     expect(await getResolver(ctx, "app.paritytech")).toEqual({
@@ -147,7 +147,7 @@ describe("setContentResolver", () => {
     ]);
   });
 
-  test("prefers setResolver when the signer may manage the subname itself", async () => {
+  test("uses setResolver when the signer may manage the subname itself", async () => {
     authorisedNodes.add(APP_NODE);
     authorisedNodes.add(PARITYTECH_NODE);
 
@@ -156,7 +156,7 @@ describe("setContentResolver", () => {
     expect(writes).toEqual([{ functionName: "setResolver", args: [APP_NODE, CONTENT_RESOLVER] }]);
   });
 
-  test("sends nothing when the name already points at the content resolver", async () => {
+  test("does not send a transaction when the name already points at the content resolver", async () => {
     currentResolver = CONTENT_RESOLVER;
 
     const result = await setContentResolver(ctx, "app.paritytech");
@@ -166,7 +166,7 @@ describe("setContentResolver", () => {
   });
 
   test("rejects a name that is not registered", async () => {
-    registered = false;
+    isRegistered = false;
     authorisedNodes.add(PARITYTECH_NODE);
 
     await expect(setContentResolver(ctx, "app.paritytech")).rejects.toThrow(

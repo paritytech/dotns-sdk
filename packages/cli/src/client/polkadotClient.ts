@@ -543,7 +543,7 @@ export class ReviveClientWrapper {
 
   /**
    * Signs and submits `calls` as one `Utility.batch_all`, so they land or fail together. The
-   * whole batch is dry-run as the signer first, and nothing is signed when it would fail.
+   * whole batch is dry-run as the signer first, and the batch is not signed when that dry run fails.
    */
   async submitContractBatch(
     calls: ContractBatchCall[],
@@ -573,7 +573,7 @@ export class ReviveClientWrapper {
 
   /**
    * Returns `call` as the unsigned `Revive.call` that `originSubstrateAddress` submits itself,
-   * for a multisig or proxy to sign. Fails when it would fail, dry-run from that origin.
+   * for a multisig or proxy to sign. Fails when the dry run of the call from that origin fails.
    */
   async buildContractCall(
     call: ContractBatchCall,

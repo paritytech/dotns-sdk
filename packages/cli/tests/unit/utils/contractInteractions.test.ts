@@ -187,7 +187,7 @@ describe("runContractOperation", () => {
     ).rejects.toThrow("Contract reverted: NotAuthorised");
   });
 
-  test("aborts the operation once it times out, so it signs nothing afterwards", async () => {
+  test("aborts the operation once it times out, so it does not sign afterwards", async () => {
     let operationSignal: AbortSignal | undefined;
 
     await expect(

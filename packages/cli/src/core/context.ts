@@ -185,7 +185,7 @@ export async function writeBatch(
 
 /**
  * Returns `call` unsigned, for `origin` (an SS58 address, such as a multisig) to submit itself.
- * Fails when it would fail, dry-run from `origin`.
+ * Fails when the dry run of the call from `origin` fails.
  */
 export async function buildUnsignedCall(
   ctx: DotnsContext,
