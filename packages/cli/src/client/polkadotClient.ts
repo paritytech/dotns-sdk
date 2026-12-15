@@ -7,7 +7,7 @@ import {
   type TypedApi,
 } from "polkadot-api";
 import { decodeAddress } from "@polkadot/util-crypto";
-import { isAddress, type Address, type Hash } from "viem";
+import { isAddress, type Address, type Hash, type Hex } from "viem";
 import type { ReviveCallResult, SubstrateWeight, TransactionStatus } from "../types/types";
 import { ensureError, formatDispatchError } from "../utils/formatting";
 import {
@@ -30,6 +30,16 @@ export type ContractBatchCall = {
   weightLimit?: { ref_time: bigint; proof_size: bigint };
   storageDepositLimit?: bigint;
 };
+
+/** A contract call built for an account to submit itself, unsigned, such as through a multisig. */
+export type UnsignedContractCall = {
+  /** SCALE-encoded runtime call. */
+  callData: Hex;
+  /** Transaction fee of the call on its own, in plancks. */
+  estimatedFee: bigint;
+};
+
+type RuntimeCall = Parameters<PolkadotApiClient["apis"]["DryRunApi"]["dry_run_call"]>[1];
 
 // Each network's own metadata backs PAPI's runtime checks; Polkadot shares Paseo's call
 // shapes for everything the SDK uses, so one compile-time type serves both. `network` is
@@ -545,6 +555,45 @@ export class ReviveClientWrapper {
     if (signal?.aborted) throw new Error("Transaction aborted");
     await this.ensureAccountMapped(signerSubstrateAddress, signer, signal);
 
+    const reviveCalls = await this.buildReviveCalls(calls, signerSubstrateAddress, signal);
+    const batch = this.client.tx.Utility.batch_all({
+      calls: reviveCalls.map((call) => call.decodedCall),
+    });
+    await this.requireDryRunSuccess(batch.decodedCall, signerSubstrateAddress, "Batch");
+
+    if (signal?.aborted) throw new Error("Transaction aborted");
+    return await this.signAndSubmitExtrinsic(
+      batch,
+      signer,
+      statusCallback,
+      signerSubstrateAddress,
+      signal,
+    );
+  }
+
+  /**
+   * Returns `call` as the unsigned `Revive.call` that `originSubstrateAddress` submits itself,
+   * for a multisig or proxy to sign. Fails when it would fail, dry-run from that origin.
+   */
+  async buildContractCall(
+    call: ContractBatchCall,
+    originSubstrateAddress: string,
+  ): Promise<UnsignedContractCall> {
+    const [reviveCall] = await this.buildReviveCalls([call], originSubstrateAddress);
+    await this.requireDryRunSuccess(reviveCall!.decodedCall, originSubstrateAddress, "Call");
+    const [callData, estimatedFee] = await Promise.all([
+      reviveCall!.getEncodedData(),
+      reviveCall!.getEstimatedFees(originSubstrateAddress),
+    ]);
+    return { callData: callData.asHex() as Hex, estimatedFee };
+  }
+
+  // A call with no `weightLimit` is dry-run on its own from `origin` to size its limits.
+  private async buildReviveCalls(
+    calls: ContractBatchCall[],
+    originSubstrateAddress: string,
+    signal?: AbortSignal,
+  ) {
     const reviveCalls = [];
     for (const call of calls) {
       if (signal?.aborted) throw new Error("Transaction aborted");
@@ -553,7 +602,7 @@ export class ReviveClientWrapper {
         call.storageDepositLimit ?? computeStorageDepositLimit(0n, this.nativeTokenDecimals);
       if (!weightLimit) {
         const estimate = await this.estimateGasForCall(
-          signerSubstrateAddress,
+          originSubstrateAddress,
           call.contractAddress,
           0n,
           call.encodedData,
@@ -580,33 +629,28 @@ export class ReviveClientWrapper {
         }),
       );
     }
+    return reviveCalls;
+  }
 
-    const batch = this.client.tx.Utility.batch_all({
-      calls: reviveCalls.map((call) => call.decodedCall),
-    });
+  private async requireDryRunSuccess(
+    call: RuntimeCall,
+    originSubstrateAddress: string,
+    callKind: "Batch" | "Call",
+  ): Promise<void> {
     const dryRun = await this.client.apis.DryRunApi.dry_run_call(
-      Enum("system", Enum("Signed", signerSubstrateAddress)),
-      batch.decodedCall,
+      Enum("system", Enum("Signed", originSubstrateAddress)),
+      call,
       DRY_RUN_XCM_VERSION,
     );
     if (!dryRun.success) {
-      throw new Error(`Batch dry run failed: ${formatDispatchError(dryRun.value)}`);
+      throw new Error(`${callKind} dry run failed: ${formatDispatchError(dryRun.value)}`);
     }
     const execution = dryRun.value.execution_result;
     if (!execution.success) {
       throw new Error(
-        `Batch would fail: ${formatDispatchError(execution.value?.error ?? execution.value)}`,
+        `${callKind} would fail: ${formatDispatchError(execution.value?.error ?? execution.value)}`,
       );
     }
-
-    if (signal?.aborted) throw new Error("Transaction aborted");
-    return await this.signAndSubmitExtrinsic(
-      batch,
-      signer,
-      statusCallback,
-      signerSubstrateAddress,
-      signal,
-    );
   }
 
   async submitTransaction(

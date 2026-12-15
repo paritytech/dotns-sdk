@@ -143,8 +143,13 @@ export {
   getNameDelegate,
   setRecordDelegate,
   getRecordDelegate,
+  buildRecordDelegateCall,
 } from "../commands/delegate";
-export type { DelegateResult, RecordDelegateResult } from "../commands/delegate";
+export type {
+  DelegateResult,
+  RecordDelegateResult,
+  RecordDelegateCall,
+} from "../commands/delegate";
 
 export { setPrimaryName, getPrimaryName } from "../commands/reverseRecord";
 export type { PrimaryNameResult } from "../commands/reverseRecord";
