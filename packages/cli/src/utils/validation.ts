@@ -164,3 +164,14 @@ export const isValidSubstrateAddress = (address: string, ss58Format = 42): boole
     return false;
   }
 };
+
+/** Whether `address` is an SS58 address with a valid checksum, in the format of any network. */
+export const isSs58Address = (address: string): boolean => {
+  if (isHex(address)) return false;
+  try {
+    decodeAddress(address);
+    return true;
+  } catch {
+    return false;
+  }
+};
