@@ -9,7 +9,11 @@ import {
   type DotnsEnvironmentConfig,
 } from "../utils/environments";
 import { isValidSubstrateAddress } from "../utils/validation";
-import { performContractCall, submitContractTransaction } from "../utils/contractInteractions";
+import {
+  performContractCall,
+  runContractOperation,
+  submitContractTransaction,
+} from "../utils/contractInteractions";
 import { withTimeout } from "../utils/formatting";
 
 export type OperationStatus = TransactionStatus | "reading" | "waiting" | "mapping";
@@ -140,14 +144,8 @@ export type BatchWrite = Omit<ContractBatchCall, "contractAddress" | "encodedDat
   args: unknown[];
 };
 
-/** Sends `calls` as one atomic batch: all of them land, or none does. */
-export async function writeBatch(
-  ctx: DotnsContext,
-  calls: BatchWrite[],
-  label: string,
-): Promise<Hex> {
-  const signer = requireSigner(ctx);
-  const encoded: ContractBatchCall[] = calls.map((call) => ({
+function encodeBatchWrite(call: BatchWrite): ContractBatchCall {
+  return {
     contractAddress: call.address,
     encodedData: encodeFunctionData({
       abi: call.abi,
@@ -156,17 +154,29 @@ export async function writeBatch(
     }),
     weightLimit: call.weightLimit,
     storageDepositLimit: call.storageDepositLimit,
-  }));
-  return withTimeout(
-    ctx.clientWrapper.submitContractBatch(
-      encoded,
-      ctx.origin,
-      signer,
-      (status) => ctx.onStatus(status),
-      ctx.signal,
-    ),
-    ctx.opTimeoutMs,
+  };
+}
+
+/** Sends `calls` as one atomic batch: all of them land, or none does. */
+export async function writeBatch(
+  ctx: DotnsContext,
+  calls: BatchWrite[],
+  label: string,
+): Promise<Hex> {
+  const signer = requireSigner(ctx);
+  return runContractOperation(
+    (signal) =>
+      ctx.clientWrapper.submitContractBatch(
+        calls.map(encodeBatchWrite),
+        ctx.origin,
+        signer,
+        (status) => ctx.onStatus(status),
+        signal,
+      ),
+    calls.flatMap((call) => call.abi) as Abi,
     label,
+    ctx.opTimeoutMs,
+    ctx.signal,
   );
 }
 

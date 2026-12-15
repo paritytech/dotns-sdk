@@ -14,11 +14,13 @@ import {
   deriveDomainNode,
   deriveDomainTokenId,
   isRevertFlag,
+  runContractOperation,
   EMPTY_DATA_REVERT_HINT,
 } from "../../../src/utils/contractInteractions";
 import {
   DOTNS_REGISTRAR_ABI,
   DOTNS_REGISTRAR_CONTROLLER_ABI,
+  DOTNS_REGISTRY_ABI,
   POP_RULES_ABI,
 } from "../../../src/utils/constants";
 
@@ -166,5 +168,39 @@ describe("decodeContractRevertError", () => {
     expect(decodeContractRevertError(data, POP_RULES_ABI, "Registration").message).toContain(
       "OwnableUnauthorizedAccount",
     );
+  });
+});
+
+describe("runContractOperation", () => {
+  test("turns a revert of the operation into the error the ABI defines", async () => {
+    const data = encodeErrorResult({ abi: DOTNS_REGISTRY_ABI, errorName: "NotAuthorised" });
+
+    await expect(
+      runContractOperation(
+        async () => {
+          throw new Error(`Contract execution would revert: ${data}`);
+        },
+        DOTNS_REGISTRY_ABI,
+        "Subname registration",
+        10_000,
+      ),
+    ).rejects.toThrow("Contract reverted: NotAuthorised");
+  });
+
+  test("aborts the operation once it times out, so it signs nothing afterwards", async () => {
+    let operationSignal: AbortSignal | undefined;
+
+    await expect(
+      runContractOperation(
+        (signal) => {
+          operationSignal = signal;
+          return new Promise<never>(() => {});
+        },
+        DOTNS_REGISTRY_ABI,
+        "Subname registration",
+        1,
+      ),
+    ).rejects.toThrow("Subname registration timed out after 1ms");
+    expect(operationSignal?.aborted).toBe(true);
   });
 });

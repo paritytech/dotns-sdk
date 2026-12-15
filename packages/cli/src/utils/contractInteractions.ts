@@ -169,13 +169,8 @@ export async function submitContractTransaction(
     args: functionArguments,
   }) as Hex;
 
-  const abortController = new AbortController();
-  const onAbort = () => abortController.abort();
-  if (signal?.aborted) abortController.abort();
-  else signal?.addEventListener("abort", onAbort, { once: true });
-
-  try {
-    return await withTimeout(
+  return runContractOperation(
+    (operationSignal) =>
       clientWrapper.submitTransaction(
         contractAddress,
         valueInNativeUnits,
@@ -183,17 +178,40 @@ export async function submitContractTransaction(
         signerSubstrateAddress,
         signer,
         statusCallback,
-        abortController.signal,
+        operationSignal,
       ),
-      opTimeoutMs,
-      operationName,
-      () => abortController.abort(),
+    contractAbi,
+    operationName,
+    opTimeoutMs,
+    signal,
+  );
+}
+
+/**
+ * Runs `operation` with a signal that aborts on `signal` or after `opTimeoutMs`, so nothing is
+ * signed after a timeout. A contract revert fails with the error `abi` defines for it.
+ */
+export async function runContractOperation<T>(
+  operation: (signal: AbortSignal) => Promise<T>,
+  abi: Abi,
+  operationName: string,
+  opTimeoutMs: number,
+  signal?: AbortSignal,
+): Promise<T> {
+  const abortController = new AbortController();
+  const onAbort = () => abortController.abort();
+  if (signal?.aborted) abortController.abort();
+  else signal?.addEventListener("abort", onAbort, { once: true });
+
+  try {
+    return await withTimeout(operation(abortController.signal), opTimeoutMs, operationName, () =>
+      abortController.abort(),
     );
   } catch (error) {
     if (error instanceof Error && error.message.includes("would revert: 0x")) {
       const hexMatch = error.message.match(/0x[0-9a-fA-F]*/);
       if (hexMatch) {
-        throw decodeContractRevertError(hexMatch[0] as Hex, contractAbi, operationName);
+        throw decodeContractRevertError(hexMatch[0] as Hex, abi, operationName);
       }
     }
     throw error;
