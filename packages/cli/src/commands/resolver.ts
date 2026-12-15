@@ -1,7 +1,8 @@
 import { isAddressEqual, zeroAddress, type Address, type Hex } from "viem";
-import { type DotnsContext, read, write, ownEvmAddress } from "../core/context";
+import { type DotnsContext, read, write } from "../core/context";
 import { DOTNS_REGISTRY_ABI } from "../utils/constants";
 import { domainNode, formatDomainName, normaliseName } from "../core/naming";
+import { getResolverNodeInfo } from "./resolverAuth";
 
 export type ResolverViewResult = {
   domain: string;
@@ -40,9 +41,10 @@ export async function getResolver(ctx: DotnsContext, name: string): Promise<Reso
 }
 
 /**
- * Points `name` at the content resolver, which holds the records `content set` and `text set`
+ * Points `name` at the content resolver, which stores the records `content set` and `text set`
  * write. Works for a name the signer may manage, and for a subname under such a name even when
- * another account owns the subname. Sends nothing when the name already points there.
+ * another account owns the subname. Sends nothing when the name already points there; fails when
+ * the name is not registered or the signer may manage neither it nor its parent.
  */
 export async function setContentResolver(
   ctx: DotnsContext,
@@ -51,13 +53,16 @@ export async function setContentResolver(
   const label = await normaliseName(ctx, name);
   const domain = await formatDomainName(ctx, label);
   const node = await domainNode(ctx, label);
+  const { exists, caller } = await getResolverNodeInfo(ctx, node);
+  if (!exists) {
+    throw new Error(`Domain ${domain} is not registered`);
+  }
   const target = ctx.contracts.DOTNS_CONTENT_RESOLVER;
   const current = await readResolver(ctx, node);
   if (current !== null && isAddressEqual(current, target)) {
     return { domain, resolver: target, txHash: null };
   }
 
-  const caller = await ownEvmAddress(ctx);
   const isAuthorised = (forNode: Hex) =>
     read<boolean>(ctx, ctx.contracts.DOTNS_REGISTRY, DOTNS_REGISTRY_ABI, "isAuthorised", [
       forNode,
