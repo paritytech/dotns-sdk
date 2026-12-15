@@ -371,7 +371,12 @@ export async function executeSubnameRegistration(
   if (!isDeviceLabel(parentLabel)) {
     validateCanonicalLabel(parentLabel, "parent label");
   }
-  const ownerAddress = (options.owner as Address) ?? evmAddress;
+  const ownerAddress =
+    options.owner != null
+      ? await step("Resolving owner", async () =>
+          resolveTransferRecipient(session.ctx, options.owner as string),
+        )
+      : evmAddress;
 
   const parentDomain = await formatDomainName(session.ctx, parentLabel);
   const fullName = `${sublabel}.${parentDomain}`;
