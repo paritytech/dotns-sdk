@@ -421,6 +421,8 @@ dotns register subname --name blog --parent coolname42 --owner 0x000000000000000
 dotns register subname --name blog --parent coolname42 --no-persist --account default
 ```
 
+A new subname points at the content resolver, so `content set` and `text set` work on it right away, also when `--owner` gives it to another account.
+
 ### Lookup (no auth required)
 
 ```bash
