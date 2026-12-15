@@ -68,40 +68,30 @@ export async function setContentResolver(
       forNode,
       caller,
     ]);
-  if (await isAuthorised(node)) {
-    const txHash = await write(
-      ctx,
-      ctx.contracts.DOTNS_REGISTRY,
-      0n,
-      DOTNS_REGISTRY_ABI,
-      "setResolver",
-      [node, target],
-      "Setting resolver",
-    );
-    return { domain, resolver: target, txHash };
-  }
-
-  const separator = label.indexOf(".");
-  if (separator > 0) {
-    const subLabel = label.slice(0, separator);
+  let functionName = "setResolver";
+  let args: unknown[] = [node, target];
+  if (!(await isAuthorised(node))) {
+    const separator = label.indexOf(".");
     const parentLabel = label.slice(separator + 1);
-    const parentNode = await domainNode(ctx, parentLabel);
-    if (await isAuthorised(parentNode)) {
-      const txHash = await write(
-        ctx,
-        ctx.contracts.DOTNS_REGISTRY,
-        0n,
-        DOTNS_REGISTRY_ABI,
-        "setSubnodeResolver",
-        [{ parentNode, subLabel, parentLabel, resolver: target }],
-        "Setting resolver",
+    const parentNode = separator > 0 ? await domainNode(ctx, parentLabel) : null;
+    if (parentNode === null || !(await isAuthorised(parentNode))) {
+      throw new Error(
+        `${caller} may not change the resolver of ${domain}: only its owner, a delegate set with ` +
+          "`dotns delegate set`, or for a subname the owner of its parent can.",
       );
-      return { domain, resolver: target, txHash };
     }
+    functionName = "setSubnodeResolver";
+    args = [{ parentNode, subLabel: label.slice(0, separator), parentLabel, resolver: target }];
   }
 
-  throw new Error(
-    `${caller} may not change the resolver of ${domain}: only its owner, a delegate set with ` +
-      "`dotns delegate set`, or for a subname the owner of its parent can.",
+  const txHash = await write(
+    ctx,
+    ctx.contracts.DOTNS_REGISTRY,
+    0n,
+    DOTNS_REGISTRY_ABI,
+    functionName,
+    args,
+    "Setting resolver",
   );
+  return { domain, resolver: target, txHash };
 }
