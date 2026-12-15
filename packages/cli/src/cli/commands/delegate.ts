@@ -11,6 +11,7 @@ import {
   getRecordDelegate,
   buildRecordDelegateCall,
 } from "../../commands/delegate";
+import { ownEvmAddress } from "../../core/context";
 import { isSs58Address } from "../../utils/validation";
 import { formatTokenAmount } from "./governance";
 import { resolveTransferRecipient } from "../transfer";
@@ -265,15 +266,18 @@ export function attachDelegateCommands(root: Command) {
         const [operatorAddress, ownerAddress] = await maybeQuiet(jsonOutput, () =>
           Promise.all([
             resolveTransferRecipient(ctx, operator),
-            options.owner ? resolveTransferRecipient(ctx, options.owner) : undefined,
+            options.owner ? resolveTransferRecipient(ctx, options.owner) : ownEvmAddress(ctx),
           ]),
         );
 
         const approved = await maybeQuiet(jsonOutput, () =>
-          getRecordDelegate(ctx, operatorAddress as Address, ownerAddress as Address | undefined),
+          getRecordDelegate(ctx, operatorAddress, ownerAddress),
         );
 
-        if (!emitJsonResult(jsonOutput, { operator: operatorAddress, approved })) {
+        if (
+          !emitJsonResult(jsonOutput, { owner: ownerAddress, operator: operatorAddress, approved })
+        ) {
+          console.log(chalk.gray("  owner:    ") + chalk.white(ownerAddress));
           console.log(chalk.gray("  operator: ") + chalk.white(operatorAddress));
           console.log(
             chalk.gray("  approved: ") + (approved ? chalk.green("yes") : chalk.gray("no")),
