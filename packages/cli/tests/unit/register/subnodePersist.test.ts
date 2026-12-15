@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { concatHex, keccak256, toBytes } from "viem";
 import * as realContext from "../../../src/core/context";
 
 // The registry's SubnodeRecord carries a `persist` flag, and a new subname must point at the
@@ -6,8 +7,14 @@ import * as realContext from "../../../src/core/context";
 // ABI drift of these shapes fails here.
 
 const PASEO_NODE = "0x1111111111111111111111111111111111111111111111111111111111111111";
+const ALICE_NODE = keccak256(concatHex([PASEO_NODE, keccak256(toBytes("alice"))]));
 
-type BatchCall = { address: string; functionName: string; args: unknown[] };
+type BatchCall = {
+  address: string;
+  functionName: string;
+  args: unknown[];
+  weightLimit?: unknown;
+};
 
 const batches: BatchCall[][] = [];
 
@@ -44,7 +51,6 @@ const ctx = {
 const OWNER = "0x00000000000000000000000000000000000000ee" as `0x${string}`;
 
 type EncodedSubnodeRecord = { persist: boolean; subLabel: string; parentNode: string };
-type EncodedSubnodeResolverRecord = { resolver: string; subLabel: string; parentNode: string };
 
 beforeEach(() => {
   batches.length = 0;
@@ -61,13 +67,22 @@ describe("registerSubnode creates the subname and points it at the content resol
     const record = create!.args[0] as EncodedSubnodeRecord;
     expect(record.persist).toBe(true);
     expect(record.subLabel).toBe("blog");
+    expect(record.parentNode).toBe(ALICE_NODE);
 
-    expect(point!.address).toBe(ctx.contracts.DOTNS_REGISTRY);
-    expect(point!.functionName).toBe("setSubnodeResolver");
-    const resolverRecord = point!.args[0] as EncodedSubnodeResolverRecord;
-    expect(resolverRecord.resolver).toBe(ctx.contracts.DOTNS_CONTENT_RESOLVER);
-    expect(resolverRecord.subLabel).toBe("blog");
-    expect(resolverRecord.parentNode).toBe(record.parentNode);
+    // Without a fixed weight the resolver call is dry-run before the subname exists and reverts.
+    expect(point).toMatchObject({
+      address: ctx.contracts.DOTNS_REGISTRY,
+      functionName: "setSubnodeResolver",
+      args: [
+        {
+          parentNode: ALICE_NODE,
+          subLabel: "blog",
+          parentLabel: "alice",
+          resolver: ctx.contracts.DOTNS_CONTENT_RESOLVER,
+        },
+      ],
+      weightLimit: { ref_time: 10_000_000_000n, proof_size: 1_048_576n },
+    });
   });
 
   test("skips store indexing when persist is disabled", async () => {
