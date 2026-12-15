@@ -11,6 +11,7 @@ import { attachLookupCommands } from "../../src/cli/commands/lookup";
 import { attachBulletinCommands } from "../../src/cli/commands/bulletin";
 import { attachPopCommands } from "../../src/cli/commands/pop";
 import { attachContentCommands } from "../../src/cli/commands/content";
+import { attachResolverCommands } from "../../src/cli/commands/resolver";
 import { attachTextCommands } from "../../src/cli/commands/text";
 import { attachStoreCommands } from "../../src/cli/commands/store";
 import { attachAccountCommands } from "../../src/cli/commands/info";
@@ -79,6 +80,7 @@ export function createDotnsTestProgram(): Command {
   attachRegisterCommand(rootCommand);
   attachLookupCommands(rootCommand);
   attachContentCommands(rootCommand);
+  attachResolverCommands(rootCommand);
   attachTextCommands(rootCommand);
   attachStoreCommands(rootCommand);
   attachAccountCommands(rootCommand);

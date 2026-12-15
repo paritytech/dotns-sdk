@@ -499,6 +499,19 @@ dotns text set alice email "alice@example.com" --account default
 echo "https://alice.dev" | dotns text set alice url --account default
 ```
 
+### Resolver
+
+A name's content hash and text records resolve only when the name points at the content resolver. Subnames created with `register subname` already do; names created before that, and second-level names, may not.
+
+```bash
+# Show which resolver a name points at (no auth)
+dotns resolver view coolname42
+
+# Point a name, or a subname under a name you manage, at the content resolver
+dotns resolver set coolname42 --account default
+dotns resolver set blog.coolname42 --account default
+```
+
 ### Personhood status
 
 The CLI reads the personhood status directly from the personhood precompile at
