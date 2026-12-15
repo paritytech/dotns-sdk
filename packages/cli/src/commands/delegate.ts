@@ -1,8 +1,9 @@
-import { encodeFunctionData, zeroAddress, type Address, type Hex } from "viem";
-import { type DotnsContext, read, write, ownEvmAddress } from "../core/context";
+import { zeroAddress, type Address } from "viem";
+import { type DotnsContext, read, write, ownEvmAddress, buildUnsignedCall } from "../core/context";
+import type { UnsignedContractCall } from "../client/polkadotClient";
 import { DOTNS_REGISTRAR_ABI, DOTNS_CONTENT_RESOLVER_ABI } from "../utils/constants";
 import { computeDomainTokenId, formatDomainName, normaliseName } from "../core/naming";
-import { validateExistingNameLabel } from "../utils/validation";
+import { isSs58Address, validateExistingNameLabel } from "../utils/validation";
 
 export type DelegateResult = {
   name: string;
@@ -16,14 +17,11 @@ export type RecordDelegateResult = {
   txHash: string;
 };
 
-export type RecordDelegateCall = {
+export type RecordDelegateCall = UnsignedContractCall & {
   /** The account that submits the call: the owner whose records the operator may edit. */
   owner: string;
   operator: Address;
   approved: boolean;
-  /** The SCALE-encoded call to submit from `owner`, for example as a multisig proposal. */
-  callData: Hex;
-  estimatedFee: bigint;
 };
 
 async function approveDelegate(
@@ -93,8 +91,8 @@ export async function setRecordDelegate(
 
 /**
  * Returns, unsigned, the call that `owner` submits to approve or revoke `operator` on its records,
- * for a multisig or proxy to sign. `owner` is an SS58 address. Fails when that call, dry-run from
- * `owner`, would fail, for example when `owner` cannot pay its deposits.
+ * for a multisig or proxy to sign. Fails when `owner` is not an SS58 address, or when the call,
+ * dry-run from `owner`, would fail, for example when `owner` cannot pay its deposits.
  */
 export async function buildRecordDelegateCall(
   ctx: DotnsContext,
@@ -102,16 +100,21 @@ export async function buildRecordDelegateCall(
   operator: Address,
   approved: boolean,
 ): Promise<RecordDelegateCall> {
-  const call = await ctx.clientWrapper.buildContractCall(
+  if (!isSs58Address(owner)) {
+    throw new Error(
+      `The owner must be the SS58 address of the account that submits the call, not ${owner}`,
+    );
+  }
+  const call = await buildUnsignedCall(
+    ctx,
     {
-      contractAddress: ctx.contracts.DOTNS_CONTENT_RESOLVER,
-      encodedData: encodeFunctionData({
-        abi: DOTNS_CONTENT_RESOLVER_ABI,
-        functionName: "setApprovalForAll",
-        args: [operator, approved],
-      }),
+      address: ctx.contracts.DOTNS_CONTENT_RESOLVER,
+      abi: DOTNS_CONTENT_RESOLVER_ABI,
+      functionName: "setApprovalForAll",
+      args: [operator, approved],
     },
     owner,
+    "Records approval call",
   );
   return { owner, operator, approved, ...call };
 }

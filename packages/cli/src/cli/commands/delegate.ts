@@ -2,7 +2,7 @@ import { printCommandHeader } from "../ui";
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { isAddress, type Address } from "viem";
+import { type Address } from "viem";
 import {
   setNameDelegate,
   revokeNameDelegate,
@@ -11,6 +11,7 @@ import {
   getRecordDelegate,
   buildRecordDelegateCall,
 } from "../../commands/delegate";
+import { isSs58Address } from "../../utils/validation";
 import { formatTokenAmount } from "./governance";
 import { resolveTransferRecipient } from "../transfer";
 import { inspectName } from "../../commands/inspectName";
@@ -188,7 +189,7 @@ export function attachDelegateCommands(root: Command) {
         const mergedOptions = getMergedOptions(command, options);
         const approved = !options.revoke;
         if (options.dryRun) {
-          if (!options.owner || isAddress(options.owner)) {
+          if (!options.owner || !isSs58Address(options.owner)) {
             throw new Error(
               "--dry-run builds the call for the account that submits it: pass its SS58 address with --owner.",
             );
@@ -287,7 +288,6 @@ export function attachDelegateCommands(root: Command) {
   );
 }
 
-// Builds and prints, unsigned, the call that `owner` submits to approve or revoke `operator`.
 async function printRecordDelegateCall(
   options: Parameters<typeof prepareReadOnlyContext>[0],
   owner: string,

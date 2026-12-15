@@ -1,6 +1,10 @@
 import { encodeFunctionData, type Abi, type Address, type Hex } from "viem";
 import type { PolkadotSigner } from "polkadot-api";
-import type { ContractBatchCall, ReviveClientWrapper } from "../client/polkadotClient";
+import type {
+  ContractBatchCall,
+  ReviveClientWrapper,
+  UnsignedContractCall,
+} from "../client/polkadotClient";
 import type { TransactionStatus } from "../types/types";
 import { OPERATION_TIMEOUT_MILLISECONDS, READ_TIMEOUT_MILLISECONDS } from "../utils/constants";
 import {
@@ -174,6 +178,25 @@ export async function writeBatch(
         signal,
       ),
     calls.flatMap((call) => call.abi) as Abi,
+    label,
+    ctx.opTimeoutMs,
+    ctx.signal,
+  );
+}
+
+/**
+ * Returns `call` unsigned, for `origin` (an SS58 address, such as a multisig) to submit itself.
+ * Fails when it would fail, dry-run from `origin`.
+ */
+export async function buildUnsignedCall(
+  ctx: DotnsContext,
+  call: BatchWrite,
+  origin: string,
+  label: string,
+): Promise<UnsignedContractCall> {
+  return runContractOperation(
+    () => ctx.clientWrapper.buildContractCall(encodeBatchWrite(call), origin),
+    call.abi,
     label,
     ctx.opTimeoutMs,
     ctx.signal,
