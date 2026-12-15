@@ -13,11 +13,7 @@ import {
   type DotnsEnvironmentConfig,
 } from "../utils/environments";
 import { isValidSubstrateAddress } from "../utils/validation";
-import {
-  performContractCall,
-  runContractOperation,
-  submitContractTransaction,
-} from "../utils/contractInteractions";
+import { performContractCall, runContractOperation } from "../utils/contractInteractions";
 import { withTimeout } from "../utils/formatting";
 
 export type OperationStatus = TransactionStatus | "reading" | "waiting" | "mapping";
@@ -124,16 +120,19 @@ export async function write(
   label: string,
 ): Promise<Hex> {
   const signer = requireSigner(ctx);
-  return submitContractTransaction(
-    ctx.clientWrapper,
-    address,
-    value,
+  const encodedData = encodeFunctionData({ abi, functionName, args });
+  return runContractOperation(
+    (signal) =>
+      ctx.clientWrapper.submitTransaction(
+        address,
+        value,
+        encodedData,
+        ctx.origin,
+        signer,
+        (status) => ctx.onStatus(status),
+        signal,
+      ),
     abi,
-    functionName,
-    args,
-    ctx.origin,
-    signer,
-    (status) => ctx.onStatus(status),
     label,
     ctx.opTimeoutMs,
     ctx.signal,

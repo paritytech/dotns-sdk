@@ -9,9 +9,7 @@ import {
   type Hex,
   concatHex,
 } from "viem";
-import type { PolkadotSigner } from "polkadot-api";
 import type { ReviveClientWrapper } from "../client/polkadotClient";
-import type { TransactionStatus } from "../types/types";
 import { withTimeout } from "./formatting";
 
 // An empty-data revert has two common, unrelated causes, so the hint names both
@@ -147,44 +145,6 @@ export async function performContractCall<T>(
   }
 
   return (Array.isArray(decoded) && decoded.length === 1 ? decoded[0] : decoded) as unknown as T;
-}
-
-export async function submitContractTransaction(
-  clientWrapper: ReviveClientWrapper,
-  contractAddress: Address,
-  valueInNativeUnits: bigint,
-  contractAbi: Abi,
-  functionName: string,
-  functionArguments: unknown[],
-  signerSubstrateAddress: string,
-  signer: PolkadotSigner,
-  statusCallback: (status: TransactionStatus) => void,
-  operationName: string,
-  opTimeoutMs: number,
-  signal?: AbortSignal,
-): Promise<Hex> {
-  const encodedCallData = encodeFunctionData({
-    abi: contractAbi,
-    functionName,
-    args: functionArguments,
-  }) as Hex;
-
-  return runContractOperation(
-    (operationSignal) =>
-      clientWrapper.submitTransaction(
-        contractAddress,
-        valueInNativeUnits,
-        encodedCallData,
-        signerSubstrateAddress,
-        signer,
-        statusCallback,
-        operationSignal,
-      ),
-    contractAbi,
-    operationName,
-    opTimeoutMs,
-    signal,
-  );
 }
 
 /**
