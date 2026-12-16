@@ -1,8 +1,7 @@
 import { isAddressEqual, zeroAddress, type Address, type Hex } from "viem";
-import { type DotnsContext, read, write } from "../core/context";
+import { type DotnsContext, read, write, ownEvmAddress } from "../core/context";
 import { DOTNS_REGISTRY_ABI } from "../utils/constants";
 import { domainNode, formatDomainName, normaliseName } from "../core/naming";
-import { getResolverNodeInfo } from "./resolverAuth";
 
 export type ResolverViewResult = {
   domain: string;
@@ -29,11 +28,25 @@ async function readResolver(ctx: DotnsContext, node: Hex): Promise<Address | nul
   return resolver && !isAddressEqual(resolver, zeroAddress) ? resolver : null;
 }
 
+async function requireRegistered(ctx: DotnsContext, node: Hex, domain: string): Promise<void> {
+  const [exists, owner] = await Promise.all([
+    read<boolean>(ctx, ctx.contracts.DOTNS_REGISTRY, DOTNS_REGISTRY_ABI, "recordExists", [node]),
+    read<Address>(ctx, ctx.contracts.DOTNS_REGISTRY, DOTNS_REGISTRY_ABI, "owner", [node]),
+  ]);
+  if (!exists || isAddressEqual(owner, zeroAddress)) {
+    throw new Error(`Domain ${domain} is not registered`);
+  }
+}
+
+/** Returns the resolver `name` points at. Fails when the name is not registered. */
 export async function getResolver(ctx: DotnsContext, name: string): Promise<ResolverViewResult> {
   const label = await normaliseName(ctx, name);
-  const resolver = await readResolver(ctx, await domainNode(ctx, label));
+  const domain = await formatDomainName(ctx, label);
+  const node = await domainNode(ctx, label);
+  await requireRegistered(ctx, node, domain);
+  const resolver = await readResolver(ctx, node);
   return {
-    domain: await formatDomainName(ctx, label),
+    domain,
     resolver,
     isContentResolver:
       resolver !== null && isAddressEqual(resolver, ctx.contracts.DOTNS_CONTENT_RESOLVER),
@@ -53,16 +66,14 @@ export async function setContentResolver(
   const label = await normaliseName(ctx, name);
   const domain = await formatDomainName(ctx, label);
   const node = await domainNode(ctx, label);
-  const { exists, caller } = await getResolverNodeInfo(ctx, node);
-  if (!exists) {
-    throw new Error(`Domain ${domain} is not registered`);
-  }
+  await requireRegistered(ctx, node, domain);
   const target = ctx.contracts.DOTNS_CONTENT_RESOLVER;
   const currentResolver = await readResolver(ctx, node);
   if (currentResolver !== null && isAddressEqual(currentResolver, target)) {
     return { domain, resolver: target, txHash: null };
   }
 
+  const caller = await ownEvmAddress(ctx);
   const isAuthorised = (forNode: Hex) =>
     read<boolean>(ctx, ctx.contracts.DOTNS_REGISTRY, DOTNS_REGISTRY_ABI, "isAuthorised", [
       forNode,

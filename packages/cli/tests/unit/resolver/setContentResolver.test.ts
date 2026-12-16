@@ -109,6 +109,14 @@ describe("getResolver", () => {
       isContentResolver: false,
     });
   });
+
+  test("rejects a name that is not registered", async () => {
+    isRegistered = false;
+
+    await expect(getResolver(ctx, "app.paritytech")).rejects.toThrow(
+      "Domain app.paritytech.paseo is not registered",
+    );
+  });
 });
 
 describe("setContentResolver", () => {
