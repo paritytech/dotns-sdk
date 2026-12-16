@@ -3,11 +3,7 @@ import type { Abi } from "viem";
 import { type DotnsContext, read, write, ownEvmAddress } from "../core/context";
 import { runsProtocolAtLeast } from "../core/protocolVersion";
 import { DOTNS_REGISTRAR_ABI, DOTNS_REGISTRY_ABI } from "../utils/constants";
-import {
-  validateExistingNameLabel,
-  isDeviceLabel,
-  isValidSubstrateAddress,
-} from "../utils/validation";
+import { validateExistingNameLabel, isDeviceLabel, isSs58Address } from "../utils/validation";
 import { convertWeiToNativeCeil } from "../utils/formatting";
 import { inspectName } from "../commands/inspectName";
 import {
@@ -42,7 +38,7 @@ export async function resolveTransferRecipient(
 
   if (isAddress(input)) return checksumAddress(input as Address);
 
-  if (isValidSubstrateAddress(input)) {
+  if (isSs58Address(input)) {
     return checksumAddress(await ctx.clientWrapper.getEvmAddress(input));
   }
 

@@ -1,8 +1,9 @@
 import { zeroAddress, type Address } from "viem";
-import { type DotnsContext, read, write, ownEvmAddress } from "../core/context";
+import { type DotnsContext, read, write, ownEvmAddress, buildUnsignedCall } from "../core/context";
+import type { UnsignedContractCall } from "../client/polkadotClient";
 import { DOTNS_REGISTRAR_ABI, DOTNS_CONTENT_RESOLVER_ABI } from "../utils/constants";
 import { computeDomainTokenId, formatDomainName, normaliseName } from "../core/naming";
-import { validateExistingNameLabel } from "../utils/validation";
+import { isSs58Address, validateExistingNameLabel } from "../utils/validation";
 
 export type DelegateResult = {
   name: string;
@@ -14,6 +15,13 @@ export type RecordDelegateResult = {
   operator: Address;
   approved: boolean;
   txHash: string;
+};
+
+export type RecordDelegateCall = UnsignedContractCall & {
+  /** The account that submits the call: the owner whose records the operator may edit. */
+  owner: string;
+  operator: Address;
+  approved: boolean;
 };
 
 async function approveDelegate(
@@ -81,13 +89,48 @@ export async function setRecordDelegate(
   return { operator, approved, txHash };
 }
 
-export async function getRecordDelegate(ctx: DotnsContext, operator: Address): Promise<boolean> {
-  const owner = await ownEvmAddress(ctx);
+/**
+ * Returns, unsigned, the call that `owner` submits to approve or revoke `operator` on its records,
+ * for a multisig or proxy to sign. Fails when `owner` is not an SS58 address, or when the call,
+ * dry-run from `owner`, would fail, for example when `owner` cannot pay its deposits.
+ */
+export async function buildRecordDelegateCall(
+  ctx: DotnsContext,
+  owner: string,
+  operator: Address,
+  approved: boolean,
+): Promise<RecordDelegateCall> {
+  if (!isSs58Address(owner)) {
+    throw new Error(
+      `${owner} is not an SS58 address. The owner is the account that submits the call.`,
+    );
+  }
+  const call = await buildUnsignedCall(
+    ctx,
+    {
+      address: ctx.contracts.DOTNS_CONTENT_RESOLVER,
+      abi: DOTNS_CONTENT_RESOLVER_ABI,
+      functionName: "setApprovalForAll",
+      args: [operator, approved],
+    },
+    owner,
+    "Records approval call",
+  );
+  return { owner, operator, approved, ...call };
+}
+
+/** Whether `operator` may edit the records of `owner`'s names; `owner` defaults to the caller. */
+export async function getRecordDelegate(
+  ctx: DotnsContext,
+  operator: Address,
+  owner?: Address,
+): Promise<boolean> {
+  const recordsOwner = owner ?? (await ownEvmAddress(ctx));
   return read<boolean>(
     ctx,
     ctx.contracts.DOTNS_CONTENT_RESOLVER,
     DOTNS_CONTENT_RESOLVER_ABI,
     "isApprovedForAll",
-    [owner, operator],
+    [recordsOwner, operator],
   );
 }

@@ -9,7 +9,11 @@ import {
   getNameDelegate,
   setRecordDelegate,
   getRecordDelegate,
+  buildRecordDelegateCall,
 } from "../../commands/delegate";
+import { ownEvmAddress } from "../../core/context";
+import { isSs58Address } from "../../utils/validation";
+import { formatTokenAmount } from "./governance";
 import { resolveTransferRecipient } from "../transfer";
 import { inspectName } from "../../commands/inspectName";
 import { assertIsToken, assertIsOwner, assertRegistered } from "../../commands/preflight";
@@ -31,6 +35,12 @@ interface DelegateCommonOptions {
 
 interface DelegateRecordsOptions extends DelegateCommonOptions {
   revoke?: boolean;
+  dryRun?: boolean;
+  owner?: string;
+}
+
+interface DelegateRecordsStatusOptions extends DelegateCommonOptions {
+  owner?: string;
 }
 
 export function attachDelegateCommands(root: Command) {
@@ -166,15 +176,39 @@ export function attachDelegateCommands(root: Command) {
       "Let another account edit records on all your names; operator may be an EVM address, SS58 address, or domain name",
     )
     .option("--revoke", "Revoke record-editing access instead of granting it", false)
+    .option(
+      "--dry-run",
+      "Print the call for --owner to submit, for example through a multisig, without signing",
+      false,
+    )
+    .option("--owner <ss58>", "With --dry-run: the owner account that submits the call")
     .option("--json", "Output result as JSON (suppresses all other output)", false);
   addAuthOptions(recordsCommand).action(
     async (operator: string, options: DelegateRecordsOptions, command: Command) => {
       const jsonOutput = getJsonFlag(command);
       try {
         const mergedOptions = getMergedOptions(command, options);
+        const approved = !options.revoke;
+        if (options.dryRun) {
+          if (!options.owner || !isSs58Address(options.owner)) {
+            throw new Error(
+              "--dry-run builds the call for the account that submits it: pass its SS58 address with --owner.",
+            );
+          }
+          await printRecordDelegateCall(
+            mergedOptions as never,
+            options.owner,
+            operator,
+            approved,
+            jsonOutput,
+          );
+          process.exit(0);
+        }
+        if (options.owner) {
+          throw new Error("--owner only works with --dry-run; without it the signer is the owner.");
+        }
         const context = await maybeQuiet(jsonOutput, () => prepareAssetHubContext(mergedOptions));
 
-        const approved = !options.revoke;
         if (!jsonOutput) {
           printCommandHeader(approved ? "Delegate records" : "Revoke record delegate");
         }
@@ -208,30 +242,42 @@ export function attachDelegateCommands(root: Command) {
 
   const recordsStatusCommand = delegateCommand
     .command("records-status <operator>")
-    .description("Show whether an operator may edit records on all your names")
+    .description(
+      "Show whether an operator may edit records on all your names, or on those of --owner",
+    )
+    .option(
+      "--owner <account>",
+      "The owner whose approval to check, instead of the signing account",
+    )
     .option("--json", "Output result as JSON (suppresses all other output)", false);
   addAuthOptions(recordsStatusCommand).action(
-    async (operator: string, options: DelegateCommonOptions, command: Command) => {
+    async (operator: string, options: DelegateRecordsStatusOptions, command: Command) => {
       const jsonOutput = getJsonFlag(command);
       try {
         const mergedOptions = getMergedOptions(command, options);
         const context = await maybeQuiet(jsonOutput, () =>
-          prepareReadOnlyContext(mergedOptions as never, { reportsOnCaller: true }),
+          prepareReadOnlyContext(mergedOptions as never, { reportsOnCaller: !options.owner }),
         );
 
         if (!jsonOutput) printCommandHeader("Record delegate status");
         const spinner = ora();
         const ctx = buildReadOnlyDotnsContext(context, { onStatus: makeOnStatus(spinner) });
 
-        const operatorAddress = await maybeQuiet(jsonOutput, () =>
-          resolveTransferRecipient(ctx, operator),
+        const [operatorAddress, ownerAddress] = await maybeQuiet(jsonOutput, () =>
+          Promise.all([
+            resolveTransferRecipient(ctx, operator),
+            options.owner ? resolveTransferRecipient(ctx, options.owner) : ownEvmAddress(ctx),
+          ]),
         );
 
         const approved = await maybeQuiet(jsonOutput, () =>
-          getRecordDelegate(ctx, operatorAddress as Address),
+          getRecordDelegate(ctx, operatorAddress, ownerAddress),
         );
 
-        if (!emitJsonResult(jsonOutput, { operator: operatorAddress, approved })) {
+        if (
+          !emitJsonResult(jsonOutput, { owner: ownerAddress, operator: operatorAddress, approved })
+        ) {
+          console.log(chalk.gray("  owner:    ") + chalk.white(ownerAddress));
           console.log(chalk.gray("  operator: ") + chalk.white(operatorAddress));
           console.log(
             chalk.gray("  approved: ") + (approved ? chalk.green("yes") : chalk.gray("no")),
@@ -243,5 +289,42 @@ export function attachDelegateCommands(root: Command) {
         handleCommandError(jsonOutput, error);
       }
     },
+  );
+}
+
+async function printRecordDelegateCall(
+  options: Parameters<typeof prepareReadOnlyContext>[0],
+  owner: string,
+  operator: string,
+  approved: boolean,
+  jsonOutput: boolean,
+): Promise<void> {
+  const context = await maybeQuiet(jsonOutput, () => prepareReadOnlyContext(options));
+  if (!jsonOutput) {
+    printCommandHeader(
+      approved ? "Delegate records (call only)" : "Revoke record delegate (call only)",
+    );
+  }
+  const ctx = buildReadOnlyDotnsContext(context, { onStatus: makeOnStatus(ora()) });
+  const operatorAddress = await maybeQuiet(jsonOutput, () =>
+    resolveTransferRecipient(ctx, operator),
+  );
+  const call = await maybeQuiet(jsonOutput, () =>
+    buildRecordDelegateCall(ctx, owner, operatorAddress as Address, approved),
+  );
+  if (emitJsonResult(jsonOutput, call)) return;
+  const fee = formatTokenAmount(call.estimatedFee, ctx.nativeTokenDecimals, ctx.nativeTokenSymbol);
+  console.log(chalk.gray("  owner:    ") + chalk.white(call.owner));
+  console.log(chalk.gray("  operator: ") + chalk.white(call.operator));
+  console.log(chalk.gray("  action:   ") + chalk.white(approved ? "approve" : "revoke"));
+  console.log(
+    chalk.gray("  fee:      ") + chalk.white(`about ${fee}, without the multisig's own fee`),
+  );
+  console.log(chalk.gray("  call:     ") + chalk.cyan(call.callData));
+  console.log(
+    chalk.gray(
+      `\n  Submit this call from ${call.owner}, for example as the call of a multisig proposal. ` +
+        "The dry run from that account succeeded.\n",
+    ),
   );
 }

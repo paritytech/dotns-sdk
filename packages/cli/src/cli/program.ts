@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { attachAuthCommands } from "./commands/auth";
 import { attachBulletinCommands } from "./commands/bulletin";
 import { attachContentCommands } from "./commands/content";
+import { attachResolverCommands } from "./commands/resolver";
 import { attachTextCommands } from "./commands/text";
 import { attachLookupCommands } from "./commands/lookup";
 import { attachPopCommands } from "./commands/pop";
@@ -64,6 +65,7 @@ export function createProgram() {
   attachRegisterCommand(program);
   attachLookupCommands(program);
   attachContentCommands(program);
+  attachResolverCommands(program);
   attachTextCommands(program);
   attachBulletinCommands(program);
   attachAccountCommands(program);

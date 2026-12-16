@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { checksumAddress } from "viem";
 import { resolveTransferRecipient } from "../../../src/cli/transfer";
+import {
+  classifyTransferDestination,
+  isValidTransferDestination,
+} from "../../../src/cli/commands/register";
 
 // Only the EVM-address and unrecognised-input branches are exercised here; the
 // SS58 and domain-name branches resolve via the chain client and belong to
@@ -18,5 +22,22 @@ describe("resolveTransferRecipient", () => {
     await expect(resolveTransferRecipient(NO_CTX, "not a name!!")).rejects.toThrow(
       "Unrecognised recipient",
     );
+  });
+});
+
+describe("isValidTransferDestination", () => {
+  // One account in the generic and the Polkadot formats.
+  const GENERIC_FORMAT = "5CY8XqVqeAgsxtT23mxPW1NTuPWzFtbkV9tFty84WNfeDQhR";
+  const POLKADOT_FORMAT = "1URgAkuVwxMQRTY1R1PeACcm1WdxC9tZeck4G7R4ThAPqsZ";
+
+  test("accepts an SS58 address in the format of any network", () => {
+    expect(classifyTransferDestination(GENERIC_FORMAT)).toBe("substrate");
+    expect(classifyTransferDestination(POLKADOT_FORMAT)).toBe("substrate");
+    expect(isValidTransferDestination(POLKADOT_FORMAT)).toBe(true);
+  });
+
+  test("treats a label that decodes as a short account index as a label", () => {
+    expect(classifyTransferDestination("airdrop")).toBe("label");
+    expect(isValidTransferDestination("airdrop")).toBe(true);
   });
 });

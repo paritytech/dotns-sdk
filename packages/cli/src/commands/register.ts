@@ -11,6 +11,7 @@ import {
   type DotnsContext,
   read,
   write,
+  writeBatch,
   ownEvmAddress,
   DomainUnavailableError,
 } from "../core/context";
@@ -659,6 +660,16 @@ export type RegisterSubnodeOptions = {
   persist?: boolean;
 };
 
+// `setSubnodeResolver` cannot be dry-run before `setSubnodeOwner` creates the subname, so it gets
+// a fixed weight cap well above its use. Unused weight is refunded, and the batch is dry-run
+// before it is signed.
+const SUBNODE_RESOLVER_WEIGHT_LIMIT = { ref_time: 10_000_000_000n, proof_size: 1_048_576n };
+
+/**
+ * Creates `sublabel` under `parentLabel`, owned by `ownerAddress`, and points it at the content
+ * resolver in the same transaction, so its contenthash and text records resolve. The signer must
+ * be authorised for the parent; `ownerAddress` may be any account.
+ */
 export async function registerSubnode(
   ctx: DotnsContext,
   sublabel: string,
@@ -669,8 +680,9 @@ export async function registerSubnode(
   const subLabel = await normaliseName(ctx, sublabel);
   const parent = await normaliseName(ctx, parentLabel);
   validateParentPath(parent);
+  const parentNode = await domainNode(ctx, parent);
   const subnodeRecord: SubnodeRecord = {
-    parentNode: await domainNode(ctx, parent),
+    parentNode,
     subLabel,
     parentLabel: parent,
     owner: ownerAddress,
@@ -679,13 +691,30 @@ export async function registerSubnode(
     persist: opts.persist ?? true,
   };
 
-  const txHash = await write(
+  const txHash = await writeBatch(
     ctx,
-    ctx.contracts.DOTNS_REGISTRY,
-    0n,
-    DOTNS_REGISTRY_ABI,
-    "setSubnodeOwner",
-    [subnodeRecord],
+    [
+      {
+        address: ctx.contracts.DOTNS_REGISTRY,
+        abi: DOTNS_REGISTRY_ABI,
+        functionName: "setSubnodeOwner",
+        args: [subnodeRecord],
+      },
+      {
+        address: ctx.contracts.DOTNS_REGISTRY,
+        abi: DOTNS_REGISTRY_ABI,
+        functionName: "setSubnodeResolver",
+        args: [
+          {
+            parentNode,
+            subLabel,
+            parentLabel: parent,
+            resolver: ctx.contracts.DOTNS_CONTENT_RESOLVER,
+          },
+        ],
+        weightLimit: SUBNODE_RESOLVER_WEIGHT_LIMIT,
+      },
+    ],
     "Subname registration",
   );
 

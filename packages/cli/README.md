@@ -421,6 +421,8 @@ dotns register subname --name blog --parent coolname42 --owner 0x000000000000000
 dotns register subname --name blog --parent coolname42 --no-persist --account default
 ```
 
+A new subname points at the content resolver, so `content set` and `text set` work on it right away, also when `--owner` makes another account its owner.
+
 ### Lookup (no auth required)
 
 ```bash
@@ -495,6 +497,19 @@ dotns text set alice email "alice@example.com" --account default
 
 # Set from stdin
 echo "https://alice.dev" | dotns text set alice url --account default
+```
+
+### Resolver
+
+A name's content hash and text records resolve only when the name points at the content resolver. Subnames created with `register subname` already do; names created before that, and second-level names, may not.
+
+```bash
+# Show which resolver a name points at (no auth)
+dotns resolver view coolname42
+
+# Point a name, or a subname under a name you manage, at the content resolver
+dotns resolver set coolname42 --account default
+dotns resolver set blog.coolname42 --account default
 ```
 
 ### Personhood status
@@ -784,6 +799,32 @@ dotns delegate records alice --revoke --account default
 # Show whether an operator may edit your records (no auth)
 dotns delegate records-status alice
 ```
+
+An operator approval belongs to the owner, so it ends for any name the owner transfers away.
+
+#### Names owned by a multisig
+
+A multisig can own a name and its subnames while a deployer account, for example a CI key, publishes content and records on them. A leaked deployer key then only allows record writes, and one revoke by the multisig ends that. Do not use `delegate set` for the deployer: that delegate may transfer the name.
+
+```bash
+# 1. As the current owner: point the name at the content resolver, create the subnames for the multisig, and transfer the name to it
+dotns resolver set coolname42 --account deployer
+dotns register subname --name app --parent coolname42 --owner 5Multisig... --account deployer
+dotns lookup transfer coolname42 --destination 5Multisig... --account deployer
+
+# 2. Print the multisig's approval of the deployer, then submit the printed call data as the call of a multisig proposal (no auth, the command does not sign)
+dotns delegate records 5Deployer... --dry-run --owner 5Multisig...
+
+# 3. Check the approval (no auth)
+dotns delegate records-status 5Deployer... --owner 5Multisig...
+
+# Revoke the deployer, again as a multisig proposal
+dotns delegate records 5Deployer... --revoke --dry-run --owner 5Multisig...
+```
+
+`register subname --owner` also moves a subname that already exists to the new owner and keeps its records. A subname keeps its owner when its parent is transferred, so before the transfer, run it once for each subname the deployer already owns under the name. Otherwise the deployer key can still write that subname, and the multisig's revoke does not cover it.
+
+The dry run of the approval runs from the multisig account, so it fails when the multisig cannot pay the approval's storage deposit. Fund the multisig first.
 
 ### Set Primary Name
 

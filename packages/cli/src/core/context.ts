@@ -1,6 +1,10 @@
 import { encodeFunctionData, type Abi, type Address, type Hex } from "viem";
 import type { PolkadotSigner } from "polkadot-api";
-import type { ContractBatchCall, ReviveClientWrapper } from "../client/polkadotClient";
+import type {
+  ContractBatchCall,
+  ReviveClientWrapper,
+  UnsignedContractCall,
+} from "../client/polkadotClient";
 import type { TransactionStatus } from "../types/types";
 import { OPERATION_TIMEOUT_MILLISECONDS, READ_TIMEOUT_MILLISECONDS } from "../utils/constants";
 import {
@@ -9,7 +13,7 @@ import {
   type DotnsEnvironmentConfig,
 } from "../utils/environments";
 import { isValidSubstrateAddress } from "../utils/validation";
-import { performContractCall, submitContractTransaction } from "../utils/contractInteractions";
+import { performContractCall, runContractOperation } from "../utils/contractInteractions";
 import { withTimeout } from "../utils/formatting";
 
 export type OperationStatus = TransactionStatus | "reading" | "waiting" | "mapping";
@@ -116,16 +120,19 @@ export async function write(
   label: string,
 ): Promise<Hex> {
   const signer = requireSigner(ctx);
-  return submitContractTransaction(
-    ctx.clientWrapper,
-    address,
-    value,
+  const encodedData = encodeFunctionData({ abi, functionName, args });
+  return runContractOperation(
+    (signal) =>
+      ctx.clientWrapper.submitTransaction(
+        address,
+        value,
+        encodedData,
+        ctx.origin,
+        signer,
+        (status) => ctx.onStatus(status),
+        signal,
+      ),
     abi,
-    functionName,
-    args,
-    ctx.origin,
-    signer,
-    (status) => ctx.onStatus(status),
     label,
     ctx.opTimeoutMs,
     ctx.signal,
@@ -140,14 +147,8 @@ export type BatchWrite = Omit<ContractBatchCall, "contractAddress" | "encodedDat
   args: unknown[];
 };
 
-/** Sends `calls` as one atomic batch: all of them land, or none does. */
-export async function writeBatch(
-  ctx: DotnsContext,
-  calls: BatchWrite[],
-  label: string,
-): Promise<Hex> {
-  const signer = requireSigner(ctx);
-  const encoded: ContractBatchCall[] = calls.map((call) => ({
+function encodeBatchWrite(call: BatchWrite): ContractBatchCall {
+  return {
     contractAddress: call.address,
     encodedData: encodeFunctionData({
       abi: call.abi,
@@ -156,17 +157,48 @@ export async function writeBatch(
     }),
     weightLimit: call.weightLimit,
     storageDepositLimit: call.storageDepositLimit,
-  }));
-  return withTimeout(
-    ctx.clientWrapper.submitContractBatch(
-      encoded,
-      ctx.origin,
-      signer,
-      (status) => ctx.onStatus(status),
-      ctx.signal,
-    ),
-    ctx.opTimeoutMs,
+  };
+}
+
+/** Sends `calls` as one atomic batch: all of them land, or none does. */
+export async function writeBatch(
+  ctx: DotnsContext,
+  calls: BatchWrite[],
+  label: string,
+): Promise<Hex> {
+  const signer = requireSigner(ctx);
+  return runContractOperation(
+    (signal) =>
+      ctx.clientWrapper.submitContractBatch(
+        calls.map(encodeBatchWrite),
+        ctx.origin,
+        signer,
+        (status) => ctx.onStatus(status),
+        signal,
+      ),
+    calls.flatMap((call) => call.abi) as Abi,
     label,
+    ctx.opTimeoutMs,
+    ctx.signal,
+  );
+}
+
+/**
+ * Returns `call` unsigned, for `origin` (an SS58 address, such as a multisig) to submit itself.
+ * Fails when the dry run of the call from `origin` fails.
+ */
+export async function buildUnsignedCall(
+  ctx: DotnsContext,
+  call: BatchWrite,
+  origin: string,
+  label: string,
+): Promise<UnsignedContractCall> {
+  return runContractOperation(
+    () => ctx.clientWrapper.buildContractCall(encodeBatchWrite(call), origin),
+    call.abi,
+    label,
+    ctx.opTimeoutMs,
+    ctx.signal,
   );
 }
 

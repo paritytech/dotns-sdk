@@ -12,6 +12,7 @@ import {
   validateParentPath,
   isDeviceLabel,
   baseLabelOf,
+  isSs58Address,
 } from "../../../src/utils/validation";
 
 describe("normaliseLabel", () => {
@@ -312,5 +313,26 @@ describe("validateParentPath", () => {
   test("accepts ordinary and device-name parents", () => {
     expect(() => validateParentPath("alice")).not.toThrow();
     expect(() => validateParentPath("joseph.42")).not.toThrow();
+  });
+});
+
+describe("isSs58Address", () => {
+  // One account in the generic and the Polkadot formats.
+  const GENERIC_FORMAT = "5CY8XqVqeAgsxtT23mxPW1NTuPWzFtbkV9tFty84WNfeDQhR";
+  const POLKADOT_FORMAT = "1URgAkuVwxMQRTY1R1PeACcm1WdxC9tZeck4G7R4ThAPqsZ";
+
+  test("accepts an account address in the format of any network", () => {
+    expect(isSs58Address(GENERIC_FORMAT)).toBe(true);
+    expect(isSs58Address(POLKADOT_FORMAT)).toBe(true);
+  });
+
+  test("rejects a domain name, including one that decodes as a short account index", () => {
+    expect(isSs58Address("paritytech")).toBe(false);
+    expect(isSs58Address("airdrop")).toBe(false);
+  });
+
+  test("rejects a bad checksum and an EVM address", () => {
+    expect(isSs58Address(`${GENERIC_FORMAT.slice(0, -1)}S`)).toBe(false);
+    expect(isSs58Address("0xE2199E4d1FBbC92260cC611f16DcB9a1Ae863a3b")).toBe(false);
   });
 });

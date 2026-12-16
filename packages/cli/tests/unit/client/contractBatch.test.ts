@@ -8,16 +8,21 @@ const FIXED_WEIGHT = { ref_time: 7n, proof_size: 8n };
 
 type DryRunResult = { success: boolean; value: any };
 
-function fakeWrapper(dryRun: DryRunResult) {
+function fakeWrapper(dryRun: DryRunResult, isOriginMapped = true) {
   const builtCalls: any[] = [];
   let batchedCalls: any[] = [];
   const signed: unknown[] = [];
+  const dryRunOrigins: unknown[] = [];
   const client = {
     tx: {
       Revive: {
         call: (args: any) => {
           builtCalls.push(args);
-          return { decodedCall: { type: "Revive", value: args } };
+          return {
+            decodedCall: { type: "Revive", value: args },
+            getEncodedData: async () => ({ asHex: () => "0xca11" }),
+            getEstimatedFees: async () => 42n,
+          };
         },
       },
       Utility: {
@@ -27,12 +32,20 @@ function fakeWrapper(dryRun: DryRunResult) {
         },
       },
     },
-    apis: { DryRunApi: { dry_run_call: async () => dryRun } },
+    apis: {
+      DryRunApi: {
+        dry_run_call: async (origin: unknown) => {
+          dryRunOrigins.push(origin);
+          return dryRun;
+        },
+      },
+    },
   } as unknown as PolkadotApiClient;
 
   const wrapper = new ReviveClientWrapper(client);
   Object.assign(wrapper, {
     ensureAccountMapped: async () => {},
+    readAccountMapping: async () => isOriginMapped,
     estimateGasForCall: async () => ({
       success: true,
       gasRequired: { referenceTime: 1n, proofSize: 2n },
@@ -43,7 +56,7 @@ function fakeWrapper(dryRun: DryRunResult) {
       return { txHash: "0xbatch", events: [] };
     },
   });
-  return { wrapper, builtCalls, batched: () => batchedCalls, signed };
+  return { wrapper, builtCalls, batched: () => batchedCalls, signed, dryRunOrigins };
 }
 
 const calls = [
@@ -83,5 +96,43 @@ describe("submitContractBatch", () => {
       fake.wrapper.submitContractBatch([...calls], ALICE, {} as never, () => {}),
     ).rejects.toThrow("Batch dry run failed");
     expect(fake.signed).toHaveLength(0);
+  });
+});
+
+describe("buildContractCall", () => {
+  test("returns the call sized and dry-run from the account that submits it", async () => {
+    const fake = fakeWrapper({ success: true, value: { execution_result: { success: true } } });
+
+    const call = await fake.wrapper.buildContractCall(calls[0], ALICE);
+
+    expect(call).toEqual({ callData: "0xca11", estimatedFee: 42n });
+    expect(fake.builtCalls[0].weight_limit).toEqual({ ref_time: 1n, proof_size: 2n });
+    expect(fake.dryRunOrigins).toEqual([
+      { type: "system", value: { type: "Signed", value: ALICE } },
+    ]);
+  });
+
+  test("rejects a call that would fail from that account", async () => {
+    const fake = fakeWrapper({
+      success: true,
+      value: { execution_result: { success: false, value: { error: "ContractReverted" } } },
+    });
+
+    await expect(fake.wrapper.buildContractCall(calls[0], ALICE)).rejects.toThrow(
+      "Call would fail",
+    );
+  });
+
+  test("tells an unmapped origin to map itself, before sizing or dry-running the call", async () => {
+    const fake = fakeWrapper(
+      { success: true, value: { execution_result: { success: true } } },
+      false,
+    );
+
+    await expect(fake.wrapper.buildContractCall(calls[0], ALICE)).rejects.toThrow(
+      `${ALICE} is not mapped for contract calls on this chain. Fund it and submit Revive.map_account from it`,
+    );
+    expect(fake.builtCalls).toHaveLength(0);
+    expect(fake.dryRunOrigins).toHaveLength(0);
   });
 });

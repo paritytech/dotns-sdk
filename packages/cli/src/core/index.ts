@@ -112,6 +112,9 @@ export type { NameInspection, ReleasePosition } from "../commands/inspectName";
 export { getContentHash, setContentHash } from "../commands/contentHash";
 export type { ContentViewResult, ContentSetResult } from "../commands/contentHash";
 
+export { getResolver, setContentResolver } from "../commands/resolver";
+export type { ResolverViewResult, ResolverSetResult } from "../commands/resolver";
+
 export { getTextRecord, setTextRecord } from "../commands/textRecord";
 export type { TextViewResult, TextSetResult } from "../commands/textRecord";
 
@@ -140,8 +143,13 @@ export {
   getNameDelegate,
   setRecordDelegate,
   getRecordDelegate,
+  buildRecordDelegateCall,
 } from "../commands/delegate";
-export type { DelegateResult, RecordDelegateResult } from "../commands/delegate";
+export type {
+  DelegateResult,
+  RecordDelegateResult,
+  RecordDelegateCall,
+} from "../commands/delegate";
 
 export { setPrimaryName, getPrimaryName } from "../commands/reverseRecord";
 export type { PrimaryNameResult } from "../commands/reverseRecord";

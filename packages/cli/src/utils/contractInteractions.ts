@@ -9,9 +9,7 @@ import {
   type Hex,
   concatHex,
 } from "viem";
-import type { PolkadotSigner } from "polkadot-api";
 import type { ReviveClientWrapper } from "../client/polkadotClient";
-import type { TransactionStatus } from "../types/types";
 import { withTimeout } from "./formatting";
 
 // An empty-data revert has two common, unrelated causes, so the hint names both
@@ -149,51 +147,31 @@ export async function performContractCall<T>(
   return (Array.isArray(decoded) && decoded.length === 1 ? decoded[0] : decoded) as unknown as T;
 }
 
-export async function submitContractTransaction(
-  clientWrapper: ReviveClientWrapper,
-  contractAddress: Address,
-  valueInNativeUnits: bigint,
-  contractAbi: Abi,
-  functionName: string,
-  functionArguments: unknown[],
-  signerSubstrateAddress: string,
-  signer: PolkadotSigner,
-  statusCallback: (status: TransactionStatus) => void,
+/**
+ * Runs `operation` with a signal that aborts on `signal` or after `opTimeoutMs`, so the operation
+ * does not sign anything after a timeout. A contract revert fails with the error `abi` defines.
+ */
+export async function runContractOperation<T>(
+  operation: (signal: AbortSignal) => Promise<T>,
+  abi: Abi,
   operationName: string,
   opTimeoutMs: number,
   signal?: AbortSignal,
-): Promise<Hex> {
-  const encodedCallData = encodeFunctionData({
-    abi: contractAbi,
-    functionName,
-    args: functionArguments,
-  }) as Hex;
-
+): Promise<T> {
   const abortController = new AbortController();
   const onAbort = () => abortController.abort();
   if (signal?.aborted) abortController.abort();
   else signal?.addEventListener("abort", onAbort, { once: true });
 
   try {
-    return await withTimeout(
-      clientWrapper.submitTransaction(
-        contractAddress,
-        valueInNativeUnits,
-        encodedCallData,
-        signerSubstrateAddress,
-        signer,
-        statusCallback,
-        abortController.signal,
-      ),
-      opTimeoutMs,
-      operationName,
-      () => abortController.abort(),
+    return await withTimeout(operation(abortController.signal), opTimeoutMs, operationName, () =>
+      abortController.abort(),
     );
   } catch (error) {
     if (error instanceof Error && error.message.includes("would revert: 0x")) {
       const hexMatch = error.message.match(/0x[0-9a-fA-F]*/);
       if (hexMatch) {
-        throw decodeContractRevertError(hexMatch[0] as Hex, contractAbi, operationName);
+        throw decodeContractRevertError(hexMatch[0] as Hex, abi, operationName);
       }
     }
     throw error;
