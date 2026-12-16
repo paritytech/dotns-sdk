@@ -822,6 +822,8 @@ dotns delegate records-status 5Deployer... --owner 5Multisig...
 dotns delegate records 5Deployer... --revoke --dry-run --owner 5Multisig...
 ```
 
+`register subname --owner` also moves a subname that already exists to the new owner and keeps its records. A subname keeps its owner when its parent is transferred, so before the transfer, run it once for each subname the deployer already owns under the name. Otherwise the deployer key can still write that subname, and the multisig's revoke does not cover it.
+
 The dry run of the approval runs from the multisig account, so it fails when the multisig cannot pay the approval's storage deposit. Fund the multisig first.
 
 ### Set Primary Name
