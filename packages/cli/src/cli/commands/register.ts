@@ -42,7 +42,7 @@ import {
   type CommitmentRecord,
 } from "../../commands/registrationManifest";
 import {
-  isValidSubstrateAddress,
+  isSs58Address,
   validateCanonicalLabel,
   isDeviceLabel,
   validateDomainLabel,
@@ -144,7 +144,7 @@ function resolveTransferDestination(options: Partial<RegisterActionOptions>): st
 
 export function classifyTransferDestination(destination: string): TransferDestinationKind {
   if (isAddress(destination)) return "evm";
-  if (isValidSubstrateAddress(destination)) return "substrate";
+  if (isSs58Address(destination)) return "substrate";
   return "label";
 }
 
