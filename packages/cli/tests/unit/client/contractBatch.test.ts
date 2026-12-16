@@ -8,7 +8,7 @@ const FIXED_WEIGHT = { ref_time: 7n, proof_size: 8n };
 
 type DryRunResult = { success: boolean; value: any };
 
-function fakeWrapper(dryRun: DryRunResult) {
+function fakeWrapper(dryRun: DryRunResult, isOriginMapped = true) {
   const builtCalls: any[] = [];
   let batchedCalls: any[] = [];
   const signed: unknown[] = [];
@@ -45,6 +45,7 @@ function fakeWrapper(dryRun: DryRunResult) {
   const wrapper = new ReviveClientWrapper(client);
   Object.assign(wrapper, {
     ensureAccountMapped: async () => {},
+    readAccountMapping: async () => isOriginMapped,
     estimateGasForCall: async () => ({
       success: true,
       gasRequired: { referenceTime: 1n, proofSize: 2n },
@@ -114,11 +115,24 @@ describe("buildContractCall", () => {
   test("rejects a call that would fail from that account", async () => {
     const fake = fakeWrapper({
       success: true,
-      value: { execution_result: { success: false, value: { error: "AccountUnmapped" } } },
+      value: { execution_result: { success: false, value: { error: "ContractReverted" } } },
     });
 
     await expect(fake.wrapper.buildContractCall(calls[0], ALICE)).rejects.toThrow(
       "Call would fail",
     );
+  });
+
+  test("tells an unmapped origin to map itself, before sizing or dry-running the call", async () => {
+    const fake = fakeWrapper(
+      { success: true, value: { execution_result: { success: true } } },
+      false,
+    );
+
+    await expect(fake.wrapper.buildContractCall(calls[0], ALICE)).rejects.toThrow(
+      `${ALICE} is not mapped for contract calls on this chain. Fund it and submit Revive.map_account from it`,
+    );
+    expect(fake.builtCalls).toHaveLength(0);
+    expect(fake.dryRunOrigins).toHaveLength(0);
   });
 });

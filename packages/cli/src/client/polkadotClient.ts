@@ -573,12 +573,19 @@ export class ReviveClientWrapper {
 
   /**
    * Returns `call` as the unsigned `Revive.call` that `originSubstrateAddress` submits itself,
-   * for a multisig or proxy to sign. Fails when the dry run of the call from that origin fails.
+   * for a multisig or proxy to sign. Fails when the origin is not mapped for contract calls, or
+   * when the dry run of the call from that origin fails.
    */
   async buildContractCall(
     call: ContractBatchCall,
     originSubstrateAddress: string,
   ): Promise<UnsignedContractCall> {
+    if (!(await this.readAccountMapping(originSubstrateAddress))) {
+      throw new Error(
+        `${originSubstrateAddress} is not mapped for contract calls on this chain. Fund it and ` +
+          "submit Revive.map_account from it, then build the call again.",
+      );
+    }
     const [reviveCall] = await this.buildReviveCalls([call], originSubstrateAddress);
     await this.requireDryRunSuccess(reviveCall!.decodedCall, originSubstrateAddress, "Call");
     const [callData, estimatedFee] = await Promise.all([
