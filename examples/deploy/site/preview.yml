@@ -19,7 +19,7 @@ jobs:
   preview:
     name: Preview
     needs: build
-    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.1.0
+    uses: paritytech/dotns-sdk/.github/workflows/deploy.yml@v3.1.1
     with:
       basename: example
       artifact-name: site-preview
